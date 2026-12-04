@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ไทยDM for Firefox — Settings</title>
+    <link rel="stylesheet" href="../ui/theme.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="" />
+        <div>
+          <div class="brand-title">ไทยDM for Firefox</div>
+          <div class="brand-sub">Settings</div>
+        </div>
+      </div>
+      <span class="save-state" id="save-state" role="status"></span>
+    </header>
+
+    <main class="page">
+      <section class="warning" id="perm-warning" hidden>
+        <div>
+          <strong>ไทยDM can't see your downloads yet</strong>
+          <span>Firefox lets you choose which sites an add-on can access. ไทยDM needs all sites so it can catch downloads wherever they start.</span>
+        </div>
+        <button class="small-btn" id="perm-btn" type="button">Allow</button>
+      </section>
+
+      <section class="card group">
+        <h2>Connection</h2>
+        <div class="row">
+          <label for="bridgePort">
+            <span class="label">ไทยDM bridge port</span>
+            <span class="hint">Must match <em>Options → Bridge &amp; Diagnostics</em> in the desktop app. Default 17890.</span>
+          </label>
+          <div class="inline">
+            <input id="bridgePort" type="number" min="1024" max="65535" class="num" />
+            <button class="small-btn ghost" id="test-btn" type="button">Test</button>
+          </div>
+        </div>
+        <div class="test-result" id="test-result" role="status"></div>
+      </section>
+
+      <section class="card group">
+        <h2>Download capture</h2>
+        <label class="row toggle">
+          <span>
+            <span class="label">Catch Firefox downloads</span>
+            <span class="hint">When ไทยDM is running, matching downloads go to ไทยDM instead of Firefox. When it isn't running, Firefox downloads normally.</span>
+          </span>
+          <span class="switch"><input type="checkbox" id="captureEnabled" /><span class="slider"></span></span>
+        </label>
+
+        <div class="row stacked">
+          <label for="captureExtensions">
+            <span class="label">File types to catch</span>
+            <span class="hint">Separate with spaces or commas.</span>
+          </label>
+          <textarea id="captureExtensions" rows="3" spellcheck="false" class="mono"></textarea>
+        </div>
+
+        <div class="row">
+          <label for="minSizeKB">
+            <span class="label">Skip files smaller than</span>
+            <span class="hint">Applies to the file types above. 0 catches every size.</span>
+          </label>
+          <div class="inline"><input id="minSizeKB" type="number" min="0" class="num" /><span class="unit">KB</span></div>
+        </div>
+
+        <div class="row">
+          <label for="largeFileMB">
+            <span class="label">Also catch any download larger than</span>
+            <span class="hint">For files of other types. 0 turns this off.</span>
+          </label>
+          <div class="inline"><input id="largeFileMB" type="number" min="0" class="num" /><span class="unit">MB</span></div>
+        </div>
+
+        <div class="row stacked">
+          <label for="excludedHosts">
+            <span class="label">Never catch on these sites</span>
+            <span class="hint">One domain per line, e.g. <code>drive.google.com</code>. Subdomains are included.</span>
+          </label>
+          <textarea id="excludedHosts" rows="3" spellcheck="false" class="mono"></textarea>
+        </div>
+
+        <label class="row toggle">
+          <span>
+            <span class="label">Leave private-window downloads to Firefox</span>
+            <span class="hint">Downloads in private windows won't be sent to ไทยDM.</span>
+          </span>
+          <span class="switch"><input type="checkbox" id="skipPrivate" /><span class="slider"></span></span>
+        </label>
+      </section>
+
+      <section class="card group">
+        <h2>Behaviour</h2>
+        <div class="row">
+          <label for="autoStart">
+            <span class="label">When a download is sent</span>
+            <span class="hint">Choose whether ไทยDM asks first or starts right away.</span>
+          </label>
+          <select id="autoStart">
+            <option value="app">Use the ไทยDM app setting</option>
+            <option value="never">Always ask in ไทยDM</option>
+            <option value="always">Always start right away</option>
+          </select>
+        </div>
+
+        <label class="row toggle">
+          <span>
+            <span class="label">Show the “Download with ไทยDM” button on video sites</span>
+            <span class="hint">YouTube, TikTok, Facebook, Instagram, X, Vimeo, Dailymotion and Bilibili.</span>
+          </span>
+          <span class="switch"><input type="checkbox" id="showPill" /><span class="slider"></span></span>
+        </label>
+
+        <label class="row toggle">
+          <span>
+            <span class="label">Show notifications</span>
+            <span class="hint">Confirms each download sent to ไทยDM.</span>
+          </span>
+          <span class="switch"><input type="checkbox" id="notify" /><span class="slider"></span></span>
+        </label>
+      </section>
+
+      <section class="card group">
+        <h2>Keyboard shortcuts</h2>
+        <p class="hint">
+          <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> sends the current tab to ไทยDM ·
+          <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> turns capture on or off.
+          You can change these in Firefox under <em>Add-ons → ⚙ → Manage Extension Shortcuts</em>.
+        </p>
+      </section>
+
+      <div class="actions">
+        <button class="small-btn ghost" id="reset-btn" type="button">Restore defaults</button>
+      </div>
+    </main>
+
+    <script src="../lib/shared.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

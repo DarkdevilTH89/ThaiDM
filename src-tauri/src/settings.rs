@@ -17,6 +17,10 @@ pub struct AppSettings {
     pub auto_start_bridge_downloads: bool,
     #[serde(default = "default_true")]
     pub minimize_to_tray_on_close: bool,
+    #[serde(default = "default_true")]
+    pub launch_at_startup: bool,
+    #[serde(default = "default_true")]
+    pub low_ram_tray_mode: bool,
     /// Preferred yt-dlp quality: "best_mp4" | "1080p" | "720p" | "audio_mp3"
     #[serde(default = "default_preferred_quality")]
     pub preferred_quality: String,
@@ -51,6 +55,8 @@ impl Default for AppSettings {
             max_concurrent: default_max_concurrent(),
             auto_start_bridge_downloads: false,
             minimize_to_tray_on_close: true,
+            launch_at_startup: true,
+            low_ram_tray_mode: true,
             preferred_quality: default_preferred_quality(),
             embed_thumbnail: true,
             embed_metadata: true,

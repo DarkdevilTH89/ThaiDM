@@ -12,7 +12,8 @@
     "tauri": "tauri",
     "fetch-sidecars": "node scripts/fetch-sidecars.mjs",
     "build:extension": "node scripts/build-extension.mjs",
-    "package:extension": "node scripts/package-extension.mjs"
+    "package:extension": "node scripts/package-extension.mjs",
+    "package:firefox": "node scripts/package-firefox.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",

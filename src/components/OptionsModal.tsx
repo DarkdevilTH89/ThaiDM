@@ -258,6 +258,26 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
 
               <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 hover:bg-slate-50">
                 <div>
+                  <p className="font-semibold text-slate-800">Launch ไทยDM at system startup</p>
+                  <p className="text-[11px] text-slate-500">
+                    Automatically start quietly in the system tray when Windows or macOS boots
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={draft.launchAtStartup}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      launchAtStartup: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 accent-[#2563EB]"
+                />
+              </label>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 hover:bg-slate-50">
+                <div>
                   <p className="font-semibold text-slate-800">Minimize to System Tray on close</p>
                   <p className="text-[11px] text-slate-500">
                     Keep ไทยDM and the 127.0.0.1 browser bridge running quietly in the system tray
@@ -270,6 +290,26 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                     setDraft((prev) => ({
                       ...prev,
                       minimizeToTrayOnClose: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 accent-[#2563EB]"
+                />
+              </label>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 hover:bg-slate-50">
+                <div>
+                  <p className="font-semibold text-slate-800">Low-RAM Tray Mode</p>
+                  <p className="text-[11px] text-slate-500">
+                    Unload the UI renderer while in the tray (~10–15 MB RAM) and reload on demand
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={draft.lowRamTrayMode}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      lowRamTrayMode: e.target.checked,
                     }))
                   }
                   className="h-4 w-4 accent-[#2563EB]"

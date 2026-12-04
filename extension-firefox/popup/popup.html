@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>ไทยDM</title>
+    <link rel="stylesheet" href="../ui/theme.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <img src="../icons/icon48.png" alt="" />
+        <div>
+          <div class="brand-title">ไทยDM</div>
+          <div class="brand-sub">for Firefox</div>
+        </div>
+      </div>
+      <button class="icon-btn" id="options-btn" type="button" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <main class="content">
+      <section class="warning" id="perm-warning" hidden>
+        <div>
+          <strong>Permission needed</strong>
+          <span>Allow ไทยDM to see downloads on all sites so it can catch them.</span>
+        </div>
+        <button class="small-btn" id="perm-btn" type="button">Allow</button>
+      </section>
+
+      <section class="card status-card">
+        <div class="status-left">
+          <span class="dot" id="status-dot"></span>
+          <div>
+            <div class="status-title" id="status-title">Checking connection…</div>
+            <div class="status-sub mono" id="status-sub">127.0.0.1</div>
+          </div>
+        </div>
+        <button class="small-btn ghost" id="refresh-btn" type="button">Retry</button>
+      </section>
+
+      <label class="card toggle-row">
+        <span class="toggle-text">
+          <span class="toggle-label">Catch Firefox downloads</span>
+          <span class="toggle-desc">Send archives, installers, videos &amp; large files to ไทยDM</span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" id="capture-toggle" />
+          <span class="slider"></span>
+        </span>
+      </label>
+
+      <button class="primary-btn" id="grab-tab-btn" type="button">Send this tab to ไทยDM</button>
+
+      <div class="feedback" id="feedback" role="status"></div>
+    </main>
+
+    <footer class="footer">
+      <span><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> send tab</span>
+      <span id="version"></span>
+    </footer>
+
+    <script src="../lib/shared.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

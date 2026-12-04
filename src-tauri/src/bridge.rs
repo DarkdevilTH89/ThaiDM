@@ -8,7 +8,7 @@ use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
 pub const BRIDGE_HOST: &str = "127.0.0.1";
@@ -60,6 +60,7 @@ struct AddResponse {
 
 pub struct BridgeRegistry {
     status: Mutex<BridgeStatus>,
+    pending_url: Mutex<Option<BridgeUrlEvent>>,
 }
 
 impl BridgeRegistry {
@@ -70,7 +71,18 @@ impl BridgeRegistry {
                 address: format!("{BRIDGE_HOST}:{port}"),
                 error: None,
             }),
+            pending_url: Mutex::new(None),
         }
+    }
+
+    pub fn set_pending_url(&self, ev: BridgeUrlEvent) {
+        if let Ok(mut guard) = self.pending_url.lock() {
+            *guard = Some(ev);
+        }
+    }
+
+    pub fn take_pending_url(&self) -> Option<BridgeUrlEvent> {
+        self.pending_url.lock().ok().and_then(|mut g| g.take())
     }
 
     pub fn get_status(&self) -> BridgeStatus {
@@ -102,6 +114,7 @@ struct BridgeAppState {
     app: AppHandle,
     manager: Arc<DownloadManager>,
     settings: Arc<SettingsStore>,
+    registry: Arc<BridgeRegistry>,
 }
 
 fn infer_category_for_bridge(url: &str, filename: Option<&str>, is_media: bool) -> DownloadCategory {
@@ -172,12 +185,8 @@ async fn handle_add(
         .auto_start
         .unwrap_or(current_settings.auto_start_bridge_downloads);
 
-    // Bring main ไทยDM window to the foreground
-    if let Some(window) = state.app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
+    // Bring main ไทยDM window to the foreground (recreating WebView if unloaded in Low-RAM tray mode)
+    let was_unloaded = crate::show_main_window(&state.app);
 
     if auto_start {
         let (default_fmt, default_audio_only) = current_settings.default_format_selector();
@@ -212,18 +221,20 @@ async fn handle_add(
         }
     }
 
-    // Notify frontend to open pre-filled modal (or refresh list when auto_started)
-    let _ = state.app.emit(
-        EVENT_BRIDGE_URL_RECEIVED,
-        BridgeUrlEvent {
-            url: trimmed_url,
-            filename: payload.filename,
-            referrer: payload.referrer,
-            user_agent: payload.user_agent,
-            is_media,
-            auto_started: auto_start,
-        },
-    );
+    // Notify frontend to open pre-filled modal (or refresh list when auto_started).
+    // If the WebView was just recreated from Low-RAM tray mode, also queue it so React picks it up on mount.
+    let event_payload = BridgeUrlEvent {
+        url: trimmed_url,
+        filename: payload.filename,
+        referrer: payload.referrer,
+        user_agent: payload.user_agent,
+        is_media,
+        auto_started: auto_start,
+    };
+    if was_unloaded {
+        state.registry.set_pending_url(event_payload.clone());
+    }
+    let _ = state.app.emit(EVENT_BRIDGE_URL_RECEIVED, event_payload);
 
     (
         StatusCode::OK,
@@ -269,6 +280,7 @@ pub fn spawn_localhost_bridge(
         app: app.clone(),
         manager,
         settings,
+        registry: Arc::clone(&registry),
     };
 
     let router = Router::new()

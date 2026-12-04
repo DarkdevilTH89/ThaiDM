@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "ไทยDM — Download Manager",
         "width": 1120,
         "height": 680,

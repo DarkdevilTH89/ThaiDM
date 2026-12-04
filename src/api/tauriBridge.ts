@@ -89,11 +89,18 @@ export async function getBridgeStatus(): Promise<BridgeStatus> {
   return invoke<BridgeStatus>("get_bridge_status");
 }
 
+export async function takePendingBridgeUrl(): Promise<BridgeUrlEvent | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<BridgeUrlEvent | null>("take_pending_bridge_url");
+}
+
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   defaultDownloadDir: "C:\\Users\\Downloads\\ThaiDM",
   maxConcurrent: 3,
   autoStartBridgeDownloads: false,
   minimizeToTrayOnClose: true,
+  launchAtStartup: true,
+  lowRamTrayMode: true,
   preferredQuality: "best_mp4",
   embedThumbnail: true,
   embedMetadata: true,

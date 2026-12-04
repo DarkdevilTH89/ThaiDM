@@ -18,6 +18,7 @@ Download from the **[Releases](../../releases/latest)** page:
 2. Install the browser extension:
    - **Chrome / Edge / Brave:** Unzip `thaidm-extension-chromium.zip` (or use the `extension/` folder), open `chrome://extensions`, enable **Developer mode**, and click **Load unpacked**.
    - **Firefox:** Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select `manifest.json` from `extension/` (or `thaidm-extension-firefox.zip`).
+   - **Firefox (recommended):** Use the dedicated **[ไทยDM for Firefox](extension-firefox/README.md)** add-on in `extension-firefox/`. It catches downloads *before* Firefox starts them and adds a settings page, tab-strip menu and keyboard shortcuts. Build it with `npm run package:firefox`.
 
 ## Development
 

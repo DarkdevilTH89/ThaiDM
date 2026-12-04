@@ -2,7 +2,7 @@ mod bridge;
 mod downloader;
 mod settings;
 
-use bridge::{spawn_localhost_bridge, BridgeRegistry, BridgeStatus};
+use bridge::{spawn_localhost_bridge, BridgeRegistry, BridgeStatus, BridgeUrlEvent};
 use downloader::manager::DownloadManager;
 use downloader::media::{self, UpdateYtDlpResult};
 use downloader::{
@@ -12,12 +12,18 @@ use downloader::{
 use serde::Serialize;
 use settings::{AppSettings, SettingsStore};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, State, WindowEvent};
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+
+struct AppLifecycleState {
+    allow_exit: AtomicBool,
+}
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,6 +34,16 @@ struct DiagnosticsInfo {
     yt_dlp_path: Option<String>,
     ffmpeg_path: Option<String>,
     using_updated_yt_dlp: bool,
+}
+
+fn sync_autostart_with_os(app: &AppHandle, enabled: bool) {
+    let autolaunch = app.autolaunch();
+    let is_enabled = autolaunch.is_enabled().unwrap_or(false);
+    if enabled && !is_enabled {
+        let _ = autolaunch.enable();
+    } else if !enabled && is_enabled {
+        let _ = autolaunch.disable();
+    }
 }
 
 #[tauri::command]
@@ -49,16 +65,24 @@ fn get_bridge_status(registry: State<'_, Arc<BridgeRegistry>>) -> BridgeStatus {
 }
 
 #[tauri::command]
+fn take_pending_bridge_url(registry: State<'_, Arc<BridgeRegistry>>) -> Option<BridgeUrlEvent> {
+    registry.take_pending_url()
+}
+
+#[tauri::command]
 fn get_settings(store: State<'_, Arc<SettingsStore>>) -> AppSettings {
     store.get()
 }
 
 #[tauri::command]
 fn save_settings(
+    app: AppHandle,
     store: State<'_, Arc<SettingsStore>>,
     settings: AppSettings,
 ) -> Result<AppSettings, String> {
-    store.save(settings)
+    let saved = store.save(settings)?;
+    sync_autostart_with_os(&app, saved.launch_at_startup);
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -184,12 +208,27 @@ async fn pick_download_folder(app: AppHandle) -> Result<Option<String>, String> 
     }
 }
 
-fn show_main_window(app: &AppHandle) {
+/// Shows the main window, recreating it on demand if it was unloaded in Low-RAM Tray Mode.
+/// Returns `true` if a new WebView window was just created.
+pub fn show_main_window(app: &AppHandle) -> bool {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        return false;
     }
+
+    if let Some(window_cfg) = app.config().app.windows.first() {
+        if let Ok(builder) = WebviewWindowBuilder::from_config(app, window_cfg) {
+            if let Ok(window) = builder.visible(true).build() {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+                return true;
+            }
+        }
+    }
+    false
 }
 
 fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
@@ -216,7 +255,9 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app_handle, event| match event.id.as_ref() {
-            "tray_show" => show_main_window(app_handle),
+            "tray_show" => {
+                let _ = show_main_window(app_handle);
+            }
             "tray_resume_all" => {
                 if let Some(manager) = app_handle.try_state::<Arc<DownloadManager>>() {
                     let _ = manager.resume_all_downloads(app_handle);
@@ -228,6 +269,9 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
                 }
             }
             "tray_quit" => {
+                if let Some(lifecycle) = app_handle.try_state::<AppLifecycleState>() {
+                    lifecycle.allow_exit.store(true, Ordering::SeqCst);
+                }
                 if let Some(manager) = app_handle.try_state::<Arc<DownloadManager>>() {
                     let _ = manager.stop_all_downloads(app_handle);
                 }
@@ -242,7 +286,7 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
                 ..
             } = event
             {
-                show_main_window(tray.app_handle());
+                let _ = show_main_window(tray.app_handle());
             }
         });
 
@@ -256,10 +300,17 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(
+            MacosLauncher::LaunchAgent,
+            Some(vec!["--minimized"]),
+        ))
+        .manage(AppLifecycleState {
+            allow_exit: AtomicBool::new(false),
+        })
         .setup(|app| {
             let app_data_dir = app
                 .path()
@@ -267,9 +318,12 @@ pub fn run() {
                 .unwrap_or_else(|_| PathBuf::from("."));
 
             let settings_store = Arc::new(SettingsStore::new(app_data_dir.clone()));
+            let current_settings = settings_store.get();
             let manager = Arc::new(DownloadManager::new(app_data_dir));
-            let bridge_port = settings_store.get().bridge_port;
-            let bridge_registry = Arc::new(BridgeRegistry::new(bridge_port));
+            let bridge_registry = Arc::new(BridgeRegistry::new(current_settings.bridge_port));
+
+            // Sync OS startup registration with saved settings (enabled by default)
+            sync_autostart_with_os(app.handle(), current_settings.launch_at_startup);
 
             spawn_localhost_bridge(
                 app.handle().clone(),
@@ -283,25 +337,40 @@ pub fn run() {
             app.manage(bridge_registry);
 
             let _ = setup_system_tray(app);
+
+            // Only create the main WebView window immediately when NOT auto-started with `--minimized`
+            let started_minimized = std::env::args().any(|arg| arg == "--minimized");
+            if !started_minimized {
+                let _ = show_main_window(app.handle());
+            }
+
             Ok(())
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                let minimize_to_tray = window
+                let settings = window
                     .app_handle()
                     .try_state::<Arc<SettingsStore>>()
-                    .map(|s| s.get().minimize_to_tray_on_close)
-                    .unwrap_or(true);
+                    .map(|s| s.get())
+                    .unwrap_or_default();
 
-                if minimize_to_tray {
-                    api.prevent_close();
-                    let _ = window.hide();
+                if settings.minimize_to_tray_on_close {
+                    if settings.low_ram_tray_mode {
+                        // Allow the WebView window to close and free ~80-120 MB of renderer RAM;
+                        // `RunEvent::ExitRequested` keeps the lightweight Rust tray + bridge alive.
+                    } else {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                } else if let Some(lifecycle) = window.app_handle().try_state::<AppLifecycleState>() {
+                    lifecycle.allow_exit.store(true, Ordering::SeqCst);
                 }
             }
         })
         .invoke_handler(tauri::generate_handler![
             check_sidecars,
             get_bridge_status,
+            take_pending_bridge_url,
             get_settings,
             save_settings,
             get_diagnostics,
@@ -317,6 +386,18 @@ pub fn run() {
             open_folder,
             pick_download_folder,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ไทยDM application");
+        .build(tauri::generate_context!())
+        .expect("error while building ไทยDM application");
+
+    app.run(|app_handle, event| {
+        if let RunEvent::ExitRequested { api, .. } = event {
+            let allow_exit = app_handle
+                .try_state::<AppLifecycleState>()
+                .map(|s| s.allow_exit.load(Ordering::SeqCst))
+                .unwrap_or(false);
+            if !allow_exit {
+                api.prevent_exit();
+            }
+        }
+    });
 }

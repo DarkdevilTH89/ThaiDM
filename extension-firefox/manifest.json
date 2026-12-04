@@ -1,0 +1,75 @@
+{
+  "manifest_version": 3,
+  "name": "ไทยDM for Firefox",
+  "short_name": "ไทยDM",
+  "version": "0.2.0",
+  "description": "Send Firefox downloads and videos to the ไทยDM (ThaiDM) desktop download manager. Captures downloads before Firefox starts them.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "ไทยDM",
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "scripts": ["lib/shared.js", "background.js"]
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "downloads",
+    "menus",
+    "storage",
+    "tabs",
+    "notifications",
+    "webRequest",
+    "webRequestBlocking"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://youtu.be/*",
+        "*://*.tiktok.com/*",
+        "*://*.facebook.com/*",
+        "*://fb.watch/*",
+        "*://*.instagram.com/*",
+        "*://*.x.com/*",
+        "*://*.twitter.com/*",
+        "*://*.vimeo.com/*",
+        "*://*.dailymotion.com/*",
+        "*://*.bilibili.com/*"
+      ],
+      "js": ["lib/shared.js", "content/grabber.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "send-tab": {
+      "suggested_key": { "default": "Alt+Shift+D" },
+      "description": "Send the current tab to ไทยDM"
+    },
+    "toggle-capture": {
+      "suggested_key": { "default": "Alt+Shift+T" },
+      "description": "Turn download capture on or off"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "thaidm@local.dev",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
+}

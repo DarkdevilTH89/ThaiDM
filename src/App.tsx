@@ -15,6 +15,7 @@ import {
   stopAllDownloads,
   subscribeBridgeEvents,
   subscribeDownloadEvents,
+  takePendingBridgeUrl,
 } from "./api/tauriBridge";
 import { AddUrlModal } from "./components/AddUrlModal";
 import { CategorySidebar } from "./components/CategorySidebar";
@@ -77,13 +78,28 @@ export const App: React.FC = () => {
     let unlistenDownloads: (() => void) | null = null;
     let unlistenBridge: (() => void) | null = null;
 
-    Promise.all([checkSidecars(), listDownloads(), getBridgeStatus(), getSettings()])
-      .then(([sc, items, bStatus, loadedSettings]) => {
+    Promise.all([
+      checkSidecars(),
+      listDownloads(),
+      getBridgeStatus(),
+      getSettings(),
+      takePendingBridgeUrl(),
+    ])
+      .then(([sc, items, bStatus, loadedSettings, pendingBridge]) => {
         if (!mounted) return;
         setSidecars(sc);
         setSettings(loadedSettings);
         setDownloads(items);
         setBridgeStatus(bStatus);
+        if (pendingBridge && !pendingBridge.autoStarted) {
+          setAddModal({
+            mode: pendingBridge.isMedia ? "video" : "url",
+            initialUrl: pendingBridge.url,
+            initialFileName: pendingBridge.filename || "",
+            initialSourceLabel: "Browser Extension",
+          });
+          showToast("Received URL from Browser Extension.");
+        }
       })
       .catch(() => {
         // Running outside Tauri desktop runtime

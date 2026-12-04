@@ -106,6 +106,8 @@ export interface AppSettings {
   maxConcurrent: number;
   autoStartBridgeDownloads: boolean;
   minimizeToTrayOnClose: boolean;
+  launchAtStartup: boolean;
+  lowRamTrayMode: boolean;
   preferredQuality: PreferredQuality;
   embedThumbnail: boolean;
   embedMetadata: boolean;
