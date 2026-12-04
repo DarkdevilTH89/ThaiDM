@@ -568,7 +568,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                     <p className="mt-0.5 text-[11px] text-slate-600">
                       Current version:{" "}
                       <strong className="font-mono text-slate-900">
-                        v{updateStatus?.currentVersion || "0.1.0"}
+                        v{updateStatus?.currentVersion || "0.1.41226"}
                       </strong>
                       {updateStatus?.message ? ` · ${updateStatus.message}` : ""}
                     </p>
