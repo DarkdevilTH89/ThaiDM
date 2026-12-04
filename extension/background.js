@@ -168,15 +168,45 @@ async function pingBridge(timeoutMs = HEALTH_TIMEOUT_MS) {
   }
 }
 
+async function getCookiesHeader(url) {
+  if (!ext.cookies?.getAll || !isHttpUrl(url)) return undefined;
+  return new Promise((resolve) => {
+    try {
+      const maybePromise = ext.cookies.getAll({ url }, (list) => {
+        if (ext.runtime?.lastError || !Array.isArray(list) || list.length === 0) {
+          resolve(undefined);
+        } else {
+          resolve(list.map((c) => `${c.name}=${c.value}`).join("; "));
+        }
+      });
+      if (maybePromise && typeof maybePromise.then === "function") {
+        maybePromise
+          .then((list) =>
+            resolve(
+              Array.isArray(list) && list.length > 0
+                ? list.map((c) => `${c.name}=${c.value}`).join("; ")
+                : undefined
+            )
+          )
+          .catch(() => resolve(undefined));
+      }
+    } catch {
+      resolve(undefined);
+    }
+  });
+}
+
 async function sendToBridge(payload) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ADD_TIMEOUT_MS);
   try {
+    const cookies = payload.cookies ?? (await getCookiesHeader(payload.url));
     const body = {
       url: payload.url,
       filename: payload.filename || undefined,
       referrer: payload.referrer || undefined,
       user_agent: payload.user_agent || globalThis.navigator?.userAgent || undefined,
+      cookies: cookies || undefined,
       is_media: typeof payload.is_media === "boolean" ? payload.is_media : isMediaUrl(payload.url),
       auto_start: Boolean(payload.auto_start),
     };

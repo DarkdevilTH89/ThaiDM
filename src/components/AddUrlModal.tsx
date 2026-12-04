@@ -20,6 +20,9 @@ interface AddUrlModalProps {
   initialUrl?: string;
   initialFileName?: string;
   initialSourceLabel?: string;
+  initialReferrer?: string;
+  initialUserAgent?: string;
+  initialCookies?: string;
   onClose: () => void;
   onSubmit: (payload: {
     url: string;
@@ -30,6 +33,9 @@ interface AddUrlModalProps {
     formatSelector?: string;
     audioOnly?: boolean;
     sourceLabel?: string;
+    referrer?: string;
+    userAgent?: string;
+    cookies?: string;
   }) => Promise<void>;
 }
 
@@ -40,6 +46,9 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
   initialUrl = "",
   initialFileName = "",
   initialSourceLabel,
+  initialReferrer,
+  initialUserAgent,
+  initialCookies,
   onClose,
   onSubmit,
 }) => {
@@ -177,6 +186,9 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
             : isMediaSiteUrl(trimmed)
               ? "Video Link"
               : "Direct HTTPS",
+        referrer: initialReferrer,
+        userAgent: initialUserAgent,
+        cookies: initialCookies,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));

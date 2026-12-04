@@ -202,6 +202,9 @@ export async function addDownload(request: {
   formatSelector?: string;
   audioOnly?: boolean;
   sourceLabel?: string;
+  referrer?: string;
+  userAgent?: string;
+  cookies?: string;
 }): Promise<DownloadItem> {
   if (!isTauriRuntime()) {
     throw new Error("Run inside the Tauri desktop app (`npm run tauri dev`) to start real downloads.");

@@ -29,6 +29,7 @@ pub struct BridgeAddRequest {
     pub filename: Option<String>,
     pub referrer: Option<String>,
     pub user_agent: Option<String>,
+    pub cookies: Option<String>,
     pub is_media: Option<bool>,
     pub auto_start: Option<bool>,
 }
@@ -40,6 +41,7 @@ pub struct BridgeUrlEvent {
     pub filename: Option<String>,
     pub referrer: Option<String>,
     pub user_agent: Option<String>,
+    pub cookies: Option<String>,
     pub is_media: bool,
     pub auto_started: bool,
 }
@@ -208,6 +210,9 @@ async fn handle_add(
             },
             audio_only: Some(is_media && default_audio_only),
             source_label: Some("Browser Extension".to_string()),
+            referrer: payload.referrer.clone(),
+            user_agent: payload.user_agent.clone(),
+            cookies: payload.cookies.clone(),
         };
         if let Err(err) = state.manager.add_download(&state.app, req) {
             return (
@@ -228,6 +233,7 @@ async fn handle_add(
         filename: payload.filename,
         referrer: payload.referrer,
         user_agent: payload.user_agent,
+        cookies: payload.cookies,
         is_media,
         auto_started: auto_start,
     };

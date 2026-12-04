@@ -42,6 +42,9 @@ interface AddModalState {
   initialUrl?: string;
   initialFileName?: string;
   initialSourceLabel?: string;
+  initialReferrer?: string;
+  initialUserAgent?: string;
+  initialCookies?: string;
 }
 
 interface ContextMenuState {
@@ -106,6 +109,9 @@ export const App: React.FC = () => {
             initialUrl: pendingBridge.url,
             initialFileName: pendingBridge.filename || "",
             initialSourceLabel: "Browser Extension",
+            initialReferrer: pendingBridge.referrer || undefined,
+            initialUserAgent: pendingBridge.userAgent || undefined,
+            initialCookies: pendingBridge.cookies || undefined,
           });
           showToast("Received URL from Browser Extension.");
         }
@@ -195,6 +201,9 @@ export const App: React.FC = () => {
             initialUrl: ev.url,
             initialFileName: ev.filename || "",
             initialSourceLabel: "Browser Extension",
+            initialReferrer: ev.referrer || undefined,
+            initialUserAgent: ev.userAgent || undefined,
+            initialCookies: ev.cookies || undefined,
           });
           showToast("Received URL from Browser Extension.");
         }
@@ -331,6 +340,9 @@ export const App: React.FC = () => {
     formatSelector?: string;
     audioOnly?: boolean;
     sourceLabel?: string;
+    referrer?: string;
+    userAgent?: string;
+    cookies?: string;
   }) => {
     const created = await addDownload(payload);
     setDownloads((prev) => [created, ...prev]);
@@ -497,6 +509,9 @@ export const App: React.FC = () => {
           initialUrl={addModal.initialUrl}
           initialFileName={addModal.initialFileName}
           initialSourceLabel={addModal.initialSourceLabel}
+          initialReferrer={addModal.initialReferrer}
+          initialUserAgent={addModal.initialUserAgent}
+          initialCookies={addModal.initialCookies}
           onClose={() => setAddModal(null)}
           onSubmit={handleAddDownload}
         />

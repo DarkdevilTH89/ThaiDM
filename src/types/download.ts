@@ -95,6 +95,7 @@ export interface BridgeUrlEvent {
   filename?: string | null;
   referrer?: string | null;
   userAgent?: string | null;
+  cookies?: string | null;
   isMedia: boolean;
   autoStarted: boolean;
 }

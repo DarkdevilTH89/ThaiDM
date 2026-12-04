@@ -4,7 +4,7 @@ use crate::downloader::{
     EVENT_DOWNLOAD_ERROR, EVENT_DOWNLOAD_PROGRESS,
 };
 use futures_util::StreamExt;
-use reqwest::header::{CONTENT_LENGTH, RANGE};
+use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, CONTENT_LENGTH, COOKIE, RANGE, REFERER};
 use reqwest::StatusCode;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -107,17 +107,48 @@ async fn execute_http_transfer(
         Err(_) => 0,
     };
 
+    let user_agent = item
+        .user_agent
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        );
+
     let client = reqwest::Client::builder()
-        .user_agent("ThaiDM/0.1.0")
+        .user_agent(user_agent)
+        .pool_idle_timeout(Duration::from_secs(30))
+        .pool_max_idle_per_host(2)
         .build()
         .map_err(|e| format!("Failed to initialize HTTP client: {e}"))?;
 
-    let mut req = client.get(&item.url);
-    if existing_bytes > 0 {
-        req = req.header(RANGE, format!("bytes={existing_bytes}-"));
-    }
+    let build_request = |with_range: bool| {
+        let mut r = client
+            .get(&item.url)
+            .header(ACCEPT, "*/*")
+            .header(ACCEPT_LANGUAGE, "en-US,en;q=0.9,th;q=0.8");
+        if let Some(ref referer) = item.referrer {
+            let trimmed = referer.trim();
+            if !trimmed.is_empty() {
+                r = r.header(REFERER, trimmed);
+            }
+        }
+        if let Some(ref cookie_header) = item.cookies {
+            let trimmed = cookie_header.trim();
+            if !trimmed.is_empty() {
+                r = r.header(COOKIE, trimmed);
+            }
+        }
+        if with_range && existing_bytes > 0 {
+            r = r.header(RANGE, format!("bytes={existing_bytes}-"));
+        }
+        r
+    };
 
-    let response = tokio::select! {
+    let req = build_request(true);
+
+    let mut response = tokio::select! {
         _ = token.cancelled() => {
             let pct = if item.size_bytes > 0 {
                 (existing_bytes as f64 / item.size_bytes as f64) * 100.0
@@ -133,8 +164,23 @@ async fn execute_http_transfer(
         res = req.send() => res.map_err(|e| format!("Network request failed: {e}"))?,
     };
 
+    // If a stale partial file triggered 416 Range Not Satisfiable, retry cleanly from byte 0
+    if existing_bytes > 0 && response.status() == StatusCode::RANGE_NOT_SATISFIABLE {
+        let _ = fs::remove_file(&part_path).await;
+        response = build_request(false)
+            .send()
+            .await
+            .map_err(|e| format!("Network request failed: {e}"))?;
+    }
+
     let status = response.status();
     if !status.is_success() && status != StatusCode::PARTIAL_CONTENT {
+        if status == StatusCode::UNAUTHORIZED {
+            return Err(
+                "Server returned HTTP 401 (Unauthorized). This download requires browser session cookies or the link expired — trigger the download from your browser with the ไทยDM extension enabled."
+                    .to_string(),
+            );
+        }
         return Err(format!("Server returned HTTP status {}", status.as_u16()));
     }
 

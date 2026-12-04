@@ -51,6 +51,13 @@ pub struct DownloadItem {
     pub format_selector: Option<String>,
     pub audio_only: bool,
     pub error_message: Option<String>,
+    #[serde(default)]
+    pub referrer: Option<String>,
+    #[serde(default)]
+    pub user_agent: Option<String>,
+    /// Session cookies kept in memory only (never written to queue.json on disk).
+    #[serde(skip_serializing, default)]
+    pub cookies: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -64,6 +71,12 @@ pub struct AddDownloadRequest {
     pub format_selector: Option<String>,
     pub audio_only: Option<bool>,
     pub source_label: Option<String>,
+    #[serde(default)]
+    pub referrer: Option<String>,
+    #[serde(default)]
+    pub user_agent: Option<String>,
+    #[serde(default)]
+    pub cookies: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

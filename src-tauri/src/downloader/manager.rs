@@ -124,6 +124,9 @@ impl DownloadManager {
             format_selector: req.format_selector,
             audio_only,
             error_message: None,
+            referrer: req.referrer,
+            user_agent: req.user_agent,
+            cookies: req.cookies,
         };
 
         {

@@ -99,13 +99,27 @@ function resolveAutoStart(explicit, settings) {
   return undefined; // let the desktop app decide
 }
 
+async function getCookiesHeader(url, cookieStoreId) {
+  if (!browser.cookies?.getAll || !isHttpUrl(url)) return undefined;
+  try {
+    const query = cookieStoreId ? { url, storeId: cookieStoreId } : { url };
+    const list = await browser.cookies.getAll(query);
+    if (!Array.isArray(list) || list.length === 0) return undefined;
+    return list.map((c) => `${c.name}=${c.value}`).join("; ");
+  } catch {
+    return undefined;
+  }
+}
+
 async function sendToBridge(payload) {
   const settings = await getSettings();
+  const cookies = payload.cookies ?? (await getCookiesHeader(payload.url, payload.cookieStoreId));
   const body = {
     url: payload.url,
     filename: payload.filename || undefined,
     referrer: payload.referrer || undefined,
     user_agent: navigator.userAgent,
+    cookies: cookies || undefined,
     is_media: typeof payload.is_media === "boolean" ? payload.is_media : isMediaUrl(payload.url),
     auto_start: resolveAutoStart(payload.auto_start, settings),
   };

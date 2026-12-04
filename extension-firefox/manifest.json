@@ -29,6 +29,7 @@
     "menus",
     "storage",
     "tabs",
+    "cookies",
     "notifications",
     "webRequest",
     "webRequestBlocking"
