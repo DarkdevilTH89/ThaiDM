@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
+  Download,
   Film,
   FolderOpen,
   Loader2,
@@ -11,9 +12,16 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { getDiagnostics, pickDownloadFolder, updateYtDlp } from "../api/tauriBridge";
+import {
+  checkForUpdates,
+  getDiagnostics,
+  installDownloadedUpdate,
+  pickDownloadFolder,
+  updateYtDlp,
+} from "../api/tauriBridge";
 import type {
   AppSettings,
+  AppUpdateStatus,
   BridgeStatus,
   DiagnosticsInfo,
   PreferredQuality,
@@ -26,6 +34,7 @@ interface OptionsModalProps {
   settings: AppSettings;
   sidecars: SidecarStatus | null;
   bridgeStatus: BridgeStatus | null;
+  updateStatus: AppUpdateStatus | null;
   onSave: (next: AppSettings) => Promise<void>;
   onSidecarsUpdated?: () => void;
   onClose: () => void;
@@ -42,6 +51,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
   settings,
   sidecars,
   bridgeStatus,
+  updateStatus,
   onSave,
   onSidecarsUpdated,
   onClose,
@@ -55,6 +65,8 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
   const [loadingDiag, setLoadingDiag] = useState(false);
   const [updatingYtDlp, setUpdatingYtDlp] = useState(false);
   const [updateMsg, setUpdateMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [checkingAppUpdate, setCheckingAppUpdate] = useState(false);
+  const [appUpdateError, setAppUpdateError] = useState<string | null>(null);
 
   const loadDiagnostics = async () => {
     setLoadingDiag(true);
@@ -315,6 +327,28 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                   className="h-4 w-4 accent-[#2563EB]"
                 />
               </label>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 hover:bg-slate-50">
+                <div>
+                  <p className="font-semibold text-slate-800">
+                    Automatically check &amp; download GitHub updates on startup
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Silently checks DarkdevilTH89/ThaiDM releases in the background when the app starts
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={draft.autoCheckUpdates}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      autoCheckUpdates: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 accent-[#2563EB]"
+                />
+              </label>
             </div>
           )}
 
@@ -520,6 +554,68 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                     }`}
                   >
                     {updateMsg.text}
+                  </div>
+                )}
+              </div>
+
+              {/* GitHub App Auto-Updater Card */}
+              <div className="space-y-2 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-3.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#1E40AF]">
+                      ไทยDM App Updates (GitHub)
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-600">
+                      Current version:{" "}
+                      <strong className="font-mono text-slate-900">
+                        v{updateStatus?.currentVersion || "0.1.0"}
+                      </strong>
+                      {updateStatus?.message ? ` · ${updateStatus.message}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {updateStatus?.phase === "ready" ? (
+                      <button
+                        type="button"
+                        onClick={() => installDownloadedUpdate().catch(() => {})}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        <span>Install v{updateStatus.latestVersion}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={
+                          checkingAppUpdate ||
+                          updateStatus?.phase === "checking" ||
+                          updateStatus?.phase === "downloading"
+                        }
+                        onClick={async () => {
+                          setCheckingAppUpdate(true);
+                          setAppUpdateError(null);
+                          try {
+                            await checkForUpdates();
+                          } catch (err) {
+                            setAppUpdateError(err instanceof Error ? err.message : String(err));
+                          } finally {
+                            setCheckingAppUpdate(false);
+                          }
+                        }}
+                        className="rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#1E40AF] hover:bg-blue-50 disabled:opacity-50"
+                      >
+                        {checkingAppUpdate || updateStatus?.phase === "checking"
+                          ? "Checking..."
+                          : updateStatus?.phase === "downloading"
+                            ? `Downloading ${Math.round(updateStatus.progress)}%`
+                            : "Check for Updates"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {appUpdateError && (
+                  <div className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] text-rose-700">
+                    {appUpdateError}
                   </div>
                 )}
               </div>

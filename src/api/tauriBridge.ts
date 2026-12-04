@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppSettings,
+  AppUpdateStatus,
   BridgeStatus,
   BridgeUrlEvent,
   DiagnosticsInfo,
@@ -101,6 +102,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   minimizeToTrayOnClose: true,
   launchAtStartup: true,
   lowRamTrayMode: true,
+  autoCheckUpdates: true,
   preferredQuality: "best_mp4",
   embedThumbnail: true,
   embedMetadata: true,
@@ -144,6 +146,38 @@ export async function updateYtDlp(): Promise<UpdateYtDlpResult> {
     throw new Error("yt-dlp update requires the Tauri desktop runtime.");
   }
   return invoke<UpdateYtDlpResult>("update_yt_dlp");
+}
+
+export async function getUpdateStatus(): Promise<AppUpdateStatus> {
+  if (!isTauriRuntime()) {
+    return {
+      phase: "idle",
+      currentVersion: "0.1.0",
+      progress: 0,
+    };
+  }
+  return invoke<AppUpdateStatus>("get_update_status");
+}
+
+export async function checkForUpdates(): Promise<AppUpdateStatus> {
+  if (!isTauriRuntime()) {
+    throw new Error("Checking for updates requires the Tauri desktop runtime.");
+  }
+  return invoke<AppUpdateStatus>("check_for_updates");
+}
+
+export async function installDownloadedUpdate(): Promise<void> {
+  if (!isTauriRuntime()) return;
+  await invoke<void>("install_downloaded_update");
+}
+
+export async function subscribeUpdateEvents(
+  onUpdate: (status: AppUpdateStatus) => void
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) {
+    return () => {};
+  }
+  return listen<AppUpdateStatus>("app-update-status", (e) => onUpdate(e.payload));
 }
 
 export async function listDownloads(): Promise<DownloadItem[]> {

@@ -6,6 +6,8 @@ import {
   deleteDownload,
   getBridgeStatus,
   getSettings,
+  getUpdateStatus,
+  installDownloadedUpdate,
   listDownloads,
   openFile,
   openFolder,
@@ -15,6 +17,7 @@ import {
   stopAllDownloads,
   subscribeBridgeEvents,
   subscribeDownloadEvents,
+  subscribeUpdateEvents,
   takePendingBridgeUrl,
 } from "./api/tauriBridge";
 import { AddUrlModal } from "./components/AddUrlModal";
@@ -26,6 +29,7 @@ import { StatusBar } from "./components/StatusBar";
 import { TopToolbar } from "./components/TopToolbar";
 import type {
   AppSettings,
+  AppUpdateStatus,
   BridgeStatus,
   DownloadCategory,
   DownloadItem,
@@ -62,6 +66,8 @@ export const App: React.FC = () => {
   const [settings, setSettings] = useState<AppSettings>({ ...DEFAULT_APP_SETTINGS });
   const [sidecars, setSidecars] = useState<SidecarStatus | null>(null);
   const [bridgeStatus, setBridgeStatus] = useState<BridgeStatus | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<AppUpdateStatus | null>(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -72,11 +78,12 @@ export const App: React.FC = () => {
     }, 3200);
   };
 
-  // Hydrate persisted download queue, settings, sidecars & bridge status, and subscribe to Rust events
+  // Hydrate persisted download queue, settings, sidecars, bridge & update status, and subscribe to Rust events
   useEffect(() => {
     let mounted = true;
     let unlistenDownloads: (() => void) | null = null;
     let unlistenBridge: (() => void) | null = null;
+    let unlistenUpdates: (() => void) | null = null;
 
     Promise.all([
       checkSidecars(),
@@ -84,13 +91,15 @@ export const App: React.FC = () => {
       getBridgeStatus(),
       getSettings(),
       takePendingBridgeUrl(),
+      getUpdateStatus(),
     ])
-      .then(([sc, items, bStatus, loadedSettings, pendingBridge]) => {
+      .then(([sc, items, bStatus, loadedSettings, pendingBridge, upStatus]) => {
         if (!mounted) return;
         setSidecars(sc);
         setSettings(loadedSettings);
         setDownloads(items);
         setBridgeStatus(bStatus);
+        setUpdateStatus(upStatus);
         if (pendingBridge && !pendingBridge.autoStarted) {
           setAddModal({
             mode: pendingBridge.isMedia ? "video" : "url",
@@ -198,10 +207,25 @@ export const App: React.FC = () => {
       }
     });
 
+    subscribeUpdateEvents((nextStatus) => {
+      if (!mounted) return;
+      setUpdateStatus(nextStatus);
+      if (nextStatus.phase === "ready") {
+        setUpdateBannerDismissed(false);
+      }
+    }).then((fn) => {
+      if (mounted) {
+        unlistenUpdates = fn;
+      } else {
+        fn();
+      }
+    });
+
     return () => {
       mounted = false;
       if (unlistenDownloads) unlistenDownloads();
       if (unlistenBridge) unlistenBridge();
+      if (unlistenUpdates) unlistenUpdates();
     };
   }, []);
 
@@ -371,6 +395,49 @@ export const App: React.FC = () => {
         onOpenOptions={() => setShowOptions(true)}
       />
 
+      {!updateBannerDismissed &&
+        (updateStatus?.phase === "downloading" || updateStatus?.phase === "ready") && (
+          <div className="flex items-center justify-between gap-3 border-b border-blue-200 bg-blue-50 px-4 py-1.5 text-xs text-[#1E40AF]">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="font-semibold">
+                {updateStatus.phase === "ready"
+                  ? `ไทยDM v${updateStatus.latestVersion} is downloaded and ready to install.`
+                  : `Downloading ไทยDM v${updateStatus.latestVersion} in background (${Math.round(updateStatus.progress)}%)...`}
+              </span>
+              {updateStatus.phase === "downloading" && (
+                <div className="h-1.5 w-28 overflow-hidden rounded-full bg-blue-200">
+                  <div
+                    className="h-full bg-[#2563EB] transition-all"
+                    style={{ width: `${Math.min(100, Math.max(4, updateStatus.progress))}%` }}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {updateStatus.phase === "ready" && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    installDownloadedUpdate().catch((err) =>
+                      showToast(err instanceof Error ? err.message : String(err))
+                    )
+                  }
+                  className="royal-gloss-active rounded px-2.5 py-1 text-[11px] font-semibold text-white"
+                >
+                  Install &amp; Restart
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setUpdateBannerDismissed(true)}
+                className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-slate-500 hover:bg-blue-100 hover:text-slate-800"
+              >
+                Later
+              </button>
+            </div>
+          </div>
+        )}
+
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <CategorySidebar
           collapsed={sidebarCollapsed}
@@ -440,6 +507,7 @@ export const App: React.FC = () => {
           settings={settings}
           sidecars={sidecars}
           bridgeStatus={bridgeStatus}
+          updateStatus={updateStatus}
           onSave={async (next) => {
             const saved = await saveSettings(next);
             setSettings(saved);

@@ -21,6 +21,8 @@ pub struct AppSettings {
     pub launch_at_startup: bool,
     #[serde(default = "default_true")]
     pub low_ram_tray_mode: bool,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
     /// Preferred yt-dlp quality: "best_mp4" | "1080p" | "720p" | "audio_mp3"
     #[serde(default = "default_preferred_quality")]
     pub preferred_quality: String,
@@ -57,6 +59,7 @@ impl Default for AppSettings {
             minimize_to_tray_on_close: true,
             launch_at_startup: true,
             low_ram_tray_mode: true,
+            auto_check_updates: true,
             preferred_quality: default_preferred_quality(),
             embed_thumbnail: true,
             embed_metadata: true,

@@ -1,6 +1,7 @@
 mod bridge;
 mod downloader;
 mod settings;
+mod updater;
 
 use bridge::{spawn_localhost_bridge, BridgeRegistry, BridgeStatus, BridgeUrlEvent};
 use downloader::manager::DownloadManager;
@@ -20,9 +21,13 @@ use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder, WindowEve
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartExt};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
+use updater::{
+    check_and_download_update, launch_downloaded_installer, spawn_startup_update_check,
+    AppUpdateStatus, UpdaterRegistry,
+};
 
-struct AppLifecycleState {
-    allow_exit: AtomicBool,
+pub(crate) struct AppLifecycleState {
+    pub(crate) allow_exit: AtomicBool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -121,6 +126,27 @@ async fn get_diagnostics(
 #[tauri::command]
 async fn update_yt_dlp(app: AppHandle) -> Result<UpdateYtDlpResult, String> {
     media::update_yt_dlp_binary(&app).await
+}
+
+#[tauri::command]
+fn get_update_status(updater: State<'_, Arc<UpdaterRegistry>>) -> AppUpdateStatus {
+    updater.get_status()
+}
+
+#[tauri::command]
+async fn check_for_updates(
+    app: AppHandle,
+    updater: State<'_, Arc<UpdaterRegistry>>,
+) -> Result<AppUpdateStatus, String> {
+    check_and_download_update(&app, updater.inner()).await
+}
+
+#[tauri::command]
+fn install_downloaded_update(
+    app: AppHandle,
+    updater: State<'_, Arc<UpdaterRegistry>>,
+) -> Result<(), String> {
+    launch_downloaded_installer(&app, updater.inner())
 }
 
 #[tauri::command]
@@ -236,6 +262,8 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
     let resume_all_item =
         MenuItem::with_id(app, "tray_resume_all", "Resume All", true, None::<&str>)?;
     let stop_all_item = MenuItem::with_id(app, "tray_stop_all", "Stop All", true, None::<&str>)?;
+    let check_updates_item =
+        MenuItem::with_id(app, "tray_check_updates", "Check for Updates", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit_item = MenuItem::with_id(app, "tray_quit", "Quit", true, None::<&str>)?;
 
@@ -245,6 +273,7 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
             &show_item,
             &resume_all_item,
             &stop_all_item,
+            &check_updates_item,
             &separator,
             &quit_item,
         ],
@@ -266,6 +295,16 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
             "tray_stop_all" => {
                 if let Some(manager) = app_handle.try_state::<Arc<DownloadManager>>() {
                     let _ = manager.stop_all_downloads(app_handle);
+                }
+            }
+            "tray_check_updates" => {
+                let _ = show_main_window(app_handle);
+                if let Some(updater) = app_handle.try_state::<Arc<UpdaterRegistry>>() {
+                    let app_clone = app_handle.clone();
+                    let updater_clone = Arc::clone(updater.inner());
+                    tauri::async_runtime::spawn(async move {
+                        let _ = check_and_download_update(&app_clone, &updater_clone).await;
+                    });
                 }
             }
             "tray_quit" => {
@@ -321,6 +360,7 @@ pub fn run() {
             let current_settings = settings_store.get();
             let manager = Arc::new(DownloadManager::new(app_data_dir));
             let bridge_registry = Arc::new(BridgeRegistry::new(current_settings.bridge_port));
+            let updater_registry = Arc::new(UpdaterRegistry::new());
 
             // Sync OS startup registration with saved settings (enabled by default)
             sync_autostart_with_os(app.handle(), current_settings.launch_at_startup);
@@ -332,9 +372,15 @@ pub fn run() {
                 Arc::clone(&bridge_registry),
             );
 
+            // Automatically check GitHub Releases in the background on startup
+            if current_settings.auto_check_updates {
+                spawn_startup_update_check(app.handle().clone(), Arc::clone(&updater_registry));
+            }
+
             app.manage(settings_store);
             app.manage(manager);
             app.manage(bridge_registry);
+            app.manage(updater_registry);
 
             let _ = setup_system_tray(app);
 
@@ -375,6 +421,9 @@ pub fn run() {
             save_settings,
             get_diagnostics,
             update_yt_dlp,
+            get_update_status,
+            check_for_updates,
+            install_downloaded_update,
             list_downloads,
             probe_media,
             add_download,

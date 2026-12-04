@@ -108,10 +108,31 @@ export interface AppSettings {
   minimizeToTrayOnClose: boolean;
   launchAtStartup: boolean;
   lowRamTrayMode: boolean;
+  autoCheckUpdates: boolean;
   preferredQuality: PreferredQuality;
   embedThumbnail: boolean;
   embedMetadata: boolean;
   bridgePort: number;
+}
+
+export type UpdatePhase =
+  | "idle"
+  | "checking"
+  | "up_to_date"
+  | "downloading"
+  | "ready"
+  | "error";
+
+export interface AppUpdateStatus {
+  phase: UpdatePhase;
+  currentVersion: string;
+  latestVersion?: string | null;
+  releaseUrl?: string | null;
+  releaseNotes?: string | null;
+  assetName?: string | null;
+  downloadedPath?: string | null;
+  progress: number;
+  message?: string | null;
 }
 
 export interface DiagnosticsInfo {
