@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ไทยDM for Firefox",
   "short_name": "ไทยDM",
-  "version": "0.12.1169",
+  "version": "0.12.1169.1",
   "description": "Send Firefox downloads and videos to the ไทยDM (ThaiDM) desktop download manager. Captures downloads before Firefox starts them.",
   "icons": {
     "16": "icons/icon16.png",

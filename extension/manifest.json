@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "ไทยDM — Download Manager Connector",
   "short_name": "ไทยDM",
-  "version": "0.12.1169",
+  "version": "0.12.1169.1",
+  "version_name": "0.121169.a",
   "description": "Intercepts browser downloads and adds a glossy Royal Blue video grabber pill for ไทยDM (ThaiDM) across Chrome, Edge, Brave, and Firefox.",
   "icons": {
     "16": "icons/icon16.png",
