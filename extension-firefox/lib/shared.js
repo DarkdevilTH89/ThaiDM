@@ -12,11 +12,17 @@
     // Capture
     captureEnabled: true,
     captureExtensions: [
-      "zip", "rar", "7z", "tar", "gz", "iso",
-      "exe", "msi", "dmg", "pkg", "apk", "deb", "rpm", "appimage",
-      "mp4", "mkv", "webm", "mov", "avi",
-      "mp3", "flac", "wav", "m4a",
-      "pdf",
+      // Video
+      "3gp", "asf", "avi", "f4v", "flv", "m4v", "mkv", "mov", "mp4",
+      "mpe", "mpeg", "mpg", "ogv", "qt", "rm", "rmvb", "ts", "webm", "wmv",
+      // Audio
+      "aac", "aif", "flac", "m4a", "mp3", "mpa", "ogg", "opus", "ra", "wav", "wma",
+      // Compressed & Archive
+      "7z", "ace", "arj", "bz2", "gz", "gzip", "lzh", "rar", "sea", "sit", "sitx", "tar", "z", "zip",
+      // Programs & Disk Images
+      "apk", "appimage", "bin", "deb", "dmg", "exe", "img", "iso", "msi", "msu", "pkg", "rpm",
+      // Documents & Images
+      "pdf", "plj", "pps", "ppt", "pptx", "tif", "tiff", "jpg", "jpeg", "png", "gif", "bmp",
     ],
     minSizeKB: 0, // files matching an extension must be at least this big
     largeFileMB: 5, // any other attachment/binary at least this big is captured
@@ -31,7 +37,13 @@
   const MEDIA_HOSTS = Object.freeze([
     "youtube.com", "youtu.be", "music.youtube.com",
     "tiktok.com", "facebook.com", "fb.watch", "instagram.com",
-    "x.com", "twitter.com", "vimeo.com", "dailymotion.com", "bilibili.com",
+    "x.com", "twitter.com", "vimeo.com", "dailymotion.com", "dai.ly",
+    "bilibili.com", "b23.tv", "twitch.tv", "kick.com", "rumble.com",
+    "odysee.com", "soundcloud.com", "bandcamp.com", "mixcloud.com",
+    "reddit.com", "v.redd.it", "pinterest.com", "linkedin.com",
+    "threads.net", "nicovideo.jp", "crunchyroll.com", "loom.com",
+    "wistia.com", "streamable.com", "ok.ru", "vk.com", "vkvideo.ru",
+    "rutube.ru", "ted.com", "archive.org", "coub.com",
   ]);
 
   function hostMatches(host, domain) {
@@ -44,8 +56,24 @@
     return typeof url === "string" && /^https?:\/\//i.test(url);
   }
 
+  function isStreamManifestUrl(url) {
+    if (!isHttpUrl(url)) return false;
+    const lower = url.toLowerCase();
+    const pathPart = lower.split("?")[0];
+    return (
+      pathPart.endsWith(".m3u8") ||
+      pathPart.endsWith(".mpd") ||
+      pathPart.endsWith(".f4m") ||
+      pathPart.includes("/manifest.mpd") ||
+      pathPart.includes(".ism/manifest") ||
+      lower.includes("format=m3u8") ||
+      lower.includes("type=m3u8")
+    );
+  }
+
   function isMediaUrl(url) {
     if (!isHttpUrl(url)) return false;
+    if (isStreamManifestUrl(url)) return true;
     try {
       const host = new URL(url).hostname;
       return MEDIA_HOSTS.some((d) => hostMatches(host, d));
@@ -108,6 +136,7 @@
     MEDIA_HOSTS,
     hostMatches,
     isHttpUrl,
+    isStreamManifestUrl,
     isMediaUrl,
     normalizeList,
     sanitize,

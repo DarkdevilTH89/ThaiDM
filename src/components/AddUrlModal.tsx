@@ -23,6 +23,11 @@ interface AddUrlModalProps {
   initialReferrer?: string;
   initialUserAgent?: string;
   initialCookies?: string;
+  initialFormatSelector?: string;
+  initialAudioOnly?: boolean;
+  initialOutputFormat?: string;
+  initialAudioQuality?: string;
+  initialEmbedSubtitles?: boolean;
   onClose: () => void;
   onSubmit: (payload: {
     url: string;
@@ -30,14 +35,121 @@ interface AddUrlModalProps {
     saveDir: string;
     category: DownloadCategory;
     startNow: boolean;
+    isMedia?: boolean;
     formatSelector?: string;
     audioOnly?: boolean;
+    outputFormat?: string;
+    audioQuality?: string;
+    embedSubtitles?: boolean;
     sourceLabel?: string;
     referrer?: string;
     userAgent?: string;
     cookies?: string;
   }) => Promise<void>;
 }
+
+const FALLBACK_MEDIA_FORMATS: MediaFormatOption[] = [
+  {
+    id: "best-mp4",
+    label: "Best Quality up to 4K (MP4)",
+    formatSelector:
+      "bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160][ext=mp4]/best[height<=2160]/best",
+    ext: "mp4",
+    audioOnly: false,
+  },
+  {
+    id: "best-mkv",
+    label: "Best Quality up to 4K (MKV — Original Codecs)",
+    formatSelector: "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
+    ext: "mkv",
+    audioOnly: false,
+  },
+  {
+    id: "best-webm",
+    label: "Best Quality up to 4K (WebM)",
+    formatSelector:
+      "bestvideo[height<=2160][ext=webm]+bestaudio[ext=webm]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
+    ext: "webm",
+    audioOnly: false,
+  },
+  {
+    id: "mp4-2160p",
+    label: "4K 2160p (MP4)",
+    formatSelector: "bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
+    ext: "mp4",
+    audioOnly: false,
+  },
+  {
+    id: "mp4-1440p",
+    label: "2K 1440p (MP4)",
+    formatSelector: "bestvideo[height<=1440][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best",
+    ext: "mp4",
+    audioOnly: false,
+  },
+  {
+    id: "mp4-1080p",
+    label: "Full HD 1080p (MP4)",
+    formatSelector: "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
+    ext: "mp4",
+    audioOnly: false,
+  },
+  {
+    id: "mp4-720p",
+    label: "HD 720p (MP4)",
+    formatSelector: "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+    ext: "mp4",
+    audioOnly: false,
+  },
+  {
+    id: "mp4-480p",
+    label: "SD 480p (MP4)",
+    formatSelector: "bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best[height<=480]/best",
+    ext: "mp4",
+    audioOnly: false,
+  },
+  {
+    id: "audio-mp3-320",
+    label: "Audio Only — MP3 (320kbps High)",
+    formatSelector: "bestaudio/best",
+    ext: "mp3",
+    audioOnly: true,
+  },
+  {
+    id: "audio-mp3",
+    label: "Audio Only — MP3 (192kbps Standard)",
+    formatSelector: "bestaudio/best",
+    ext: "mp3",
+    audioOnly: true,
+  },
+  {
+    id: "audio-m4a",
+    label: "Audio Only — M4A (AAC)",
+    formatSelector: "bestaudio[ext=m4a]/bestaudio/best",
+    ext: "m4a",
+    audioOnly: true,
+  },
+  {
+    id: "audio-flac",
+    label: "Audio Only — FLAC (Lossless)",
+    formatSelector: "bestaudio/best",
+    ext: "flac",
+    audioOnly: true,
+  },
+  {
+    id: "audio-wav",
+    label: "Audio Only — WAV (Uncompressed)",
+    formatSelector: "bestaudio/best",
+    ext: "wav",
+    audioOnly: true,
+  },
+  {
+    id: "audio-opus",
+    label: "Audio Only — Opus",
+    formatSelector: "bestaudio/best",
+    ext: "opus",
+    audioOnly: true,
+  },
+];
 
 export const AddUrlModal: React.FC<AddUrlModalProps> = ({
   mode,
@@ -49,6 +161,11 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
   initialReferrer,
   initialUserAgent,
   initialCookies,
+  initialFormatSelector,
+  initialAudioOnly,
+  initialOutputFormat,
+  initialAudioQuality,
+  initialEmbedSubtitles,
   onClose,
   onSubmit,
 }) => {
@@ -56,6 +173,7 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
   const [customFileName, setCustomFileName] = useState(initialFileName);
   const [saveDir, setSaveDir] = useState(defaultSaveDir);
   const [category, setCategory] = useState<DownloadCategory>(() => {
+    if (initialAudioOnly) return "music";
     if (mode === "video") return "video";
     if (initialUrl) return inferCategoryFromUrl(initialUrl, initialFileName);
     return "documents";
@@ -64,7 +182,17 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
   const [probing, setProbing] = useState(false);
   const [probeResult, setProbeResult] = useState<MediaProbeResult | null>(null);
   const [probeError, setProbeError] = useState<string | null>(null);
-  const [selectedFormatId, setSelectedFormatId] = useState<string>("best-mp4");
+  const [selectedFormatId, setSelectedFormatId] = useState<string>(() => {
+    if (initialOutputFormat && initialAudioOnly) {
+      if (initialOutputFormat === "mp3" && initialAudioQuality === "320K") return "audio-mp3-320";
+      return `audio-${initialOutputFormat}`;
+    }
+    if (initialOutputFormat && ["mkv", "webm"].includes(initialOutputFormat)) {
+      return `best-${initialOutputFormat}`;
+    }
+    return "best-mp4";
+  });
+  const [embedSubtitles, setEmbedSubtitles] = useState<boolean>(Boolean(initialEmbedSubtitles));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,9 +222,14 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
     setProbing(true);
     setProbeError(null);
     try {
-      const res = await probeMedia(targetUrl);
+      const res = await probeMedia(targetUrl, {
+        referrer: initialReferrer,
+        userAgent: initialUserAgent,
+        cookies: initialCookies,
+      });
       setProbeResult(res);
-      const chosen = pickPreferredFormat(res.formats);
+      const chosen =
+        res.formats.find((f) => f.id === selectedFormatId) ?? pickPreferredFormat(res.formats);
       if (chosen) {
         setSelectedFormatId(chosen.id);
       }
@@ -113,10 +246,12 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
     }
   };
 
-  // Auto-probe YouTube / Social URLs after user finishes pasting or typing
+  // Auto-probe when in video/media mode or when URL is a known media/streaming site or manifest
   useEffect(() => {
     const trimmed = url.trim();
-    if (!trimmed || !/^https?:\/\//i.test(trimmed) || !isMediaSiteUrl(trimmed)) {
+    const isHttp = /^https?:\/\//i.test(trimmed);
+    const shouldAutoProbe = isHttp && (mode === "video" || isMediaSiteUrl(trimmed));
+    if (!shouldAutoProbe) {
       setProbeResult(null);
       setProbeError(null);
       return;
@@ -128,7 +263,7 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
 
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url]);
+  }, [url, mode]);
 
   const handleUrlChange = (nextUrl: string) => {
     setUrl(nextUrl);
@@ -138,17 +273,21 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
     }
   };
 
-  const selectedFormat: MediaFormatOption | undefined = probeResult?.formats.find(
+  const availableFormats = probeResult?.formats ?? (mode === "video" ? FALLBACK_MEDIA_FORMATS : []);
+  const selectedFormat: MediaFormatOption | undefined = availableFormats.find(
     (f) => f.id === selectedFormatId
   );
 
   const handleSelectFormat = (fmtId: string) => {
     setSelectedFormatId(fmtId);
-    const fmt = probeResult?.formats.find((f) => f.id === fmtId);
-    if (fmt && probeResult) {
+    const fmt = availableFormats.find((f) => f.id === fmtId);
+    if (fmt) {
       setCategory(fmt.audioOnly ? "music" : "video");
-      const base = (customFileName.trim() || probeResult.title).replace(/\.(mp4|mp3|mkv|webm)$/i, "");
-      setCustomFileName(`${base}.${fmt.ext}`);
+      const rawBase = customFileName.trim() || probeResult?.title || "";
+      if (rawBase) {
+        const base = rawBase.replace(/\.(mp4|mp3|mkv|webm|m4a|flac|wav|opus|mov)$/i, "");
+        setCustomFileName(`${base}.${fmt.ext}`);
+      }
     }
   };
 
@@ -170,21 +309,32 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
     setSubmitting(true);
     setError(null);
     try {
+      const isMedia = mode === "video" || Boolean(probeResult) || isMediaSiteUrl(trimmed);
       const finalName = customFileName.trim() || inferFileNameFromUrl(trimmed);
+      const audioQuality =
+        selectedFormat?.id === "audio-mp3-320"
+          ? "320K"
+          : selectedFormat?.id === "audio-mp3"
+            ? "192K"
+            : initialAudioQuality;
       await onSubmit({
         url: trimmed,
         fileName: finalName,
         saveDir: saveDir.trim() || defaultSaveDir,
         category,
         startNow,
-        formatSelector: selectedFormat?.formatSelector,
-        audioOnly: selectedFormat?.audioOnly,
+        isMedia,
+        formatSelector: selectedFormat?.formatSelector ?? initialFormatSelector,
+        audioOnly: selectedFormat?.audioOnly ?? initialAudioOnly,
+        outputFormat: selectedFormat?.ext ?? initialOutputFormat,
+        audioQuality,
+        embedSubtitles: isMedia ? embedSubtitles : false,
         sourceLabel: probeResult?.extractor
           ? `${probeResult.extractor}${selectedFormat ? ` · ${selectedFormat.label}` : ""}`
           : initialSourceLabel
             ? initialSourceLabel
-            : isMediaSiteUrl(trimmed)
-              ? "Video Link"
+            : isMedia
+              ? "Media Grabber"
               : "Direct HTTPS",
         referrer: initialReferrer,
         userAgent: initialUserAgent,
@@ -210,7 +360,7 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
             )}
             <h2 className="text-sm font-bold">
               {mode === "video"
-                ? "Grab Video (YouTube / Social) — ไทยDM"
+                ? "Grab Media (Any Website / Streaming) — ไทยDM"
                 : "Add New Download URL — ไทยDM"}
             </h2>
           </div>
@@ -234,9 +384,11 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
           <div>
             <div className="mb-1 flex items-center justify-between">
               <label className="font-semibold text-slate-700">
-                {mode === "video" ? "Video Page URL (YouTube, TikTok, Social)" : "Download URL"}
+                {mode === "video"
+                  ? "Media / Streaming URL (Any Website, HLS .m3u8, DASH .mpd)"
+                  : "Download URL"}
               </label>
-              {isMediaSiteUrl(url.trim()) && (
+              {/^https?:\/\//i.test(url.trim()) && (
                 <button
                   type="button"
                   disabled={probing}
@@ -320,7 +472,47 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
                     ))}
                   </select>
                 </div>
+
+                <label className="flex items-center gap-1.5 pt-1 text-[11px] text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={embedSubtitles}
+                    onChange={(e) => setEmbedSubtitles(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-[#2563EB]"
+                  />
+                  <span>Download &amp; embed subtitles (when available)</span>
+                </label>
               </div>
+            </div>
+          )}
+
+          {!probeResult && !probing && mode === "video" && (
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div>
+                <label className="mb-1 block text-[10px] font-bold uppercase text-[#1E40AF]">
+                  Quality / Format Option
+                </label>
+                <select
+                  value={selectedFormatId}
+                  onChange={(e) => handleSelectFormat(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 focus:border-[#2563EB] focus:outline-none"
+                >
+                  {FALLBACK_MEDIA_FORMATS.map((fmt) => (
+                    <option key={fmt.id} value={fmt.id}>
+                      {fmt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <label className="flex items-center gap-1.5 text-[11px] text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={embedSubtitles}
+                  onChange={(e) => setEmbedSubtitles(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-[#2563EB]"
+                />
+                <span>Download &amp; embed subtitles (when available)</span>
+              </label>
             </div>
           )}
 

@@ -155,8 +155,21 @@ fn list_downloads(manager: State<'_, Arc<DownloadManager>>) -> Vec<DownloadItem>
 }
 
 #[tauri::command]
-async fn probe_media(app: AppHandle, url: String) -> Result<MediaProbeResult, String> {
-    media::probe_media(&app, url.trim()).await
+async fn probe_media(
+    app: AppHandle,
+    url: String,
+    referrer: Option<String>,
+    user_agent: Option<String>,
+    cookies: Option<String>,
+) -> Result<MediaProbeResult, String> {
+    media::probe_media(
+        &app,
+        url.trim(),
+        referrer.as_deref(),
+        user_agent.as_deref(),
+        cookies.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]

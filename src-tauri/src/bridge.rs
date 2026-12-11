@@ -1,5 +1,6 @@
 use crate::downloader::manager::DownloadManager;
-use crate::downloader::{is_media_site_url, AddDownloadRequest, DownloadCategory};
+use crate::downloader::media::probe_media;
+use crate::downloader::{is_media_site_url, AddDownloadRequest, DownloadCategory, MediaProbeResult};
 use crate::settings::{SettingsStore, DEFAULT_BRIDGE_PORT};
 use axum::extract::State;
 use axum::http::{header, HeaderValue, Method, StatusCode};
@@ -32,6 +33,19 @@ pub struct BridgeAddRequest {
     pub cookies: Option<String>,
     pub is_media: Option<bool>,
     pub auto_start: Option<bool>,
+    pub format_selector: Option<String>,
+    pub audio_only: Option<bool>,
+    pub output_format: Option<String>,
+    pub audio_quality: Option<String>,
+    pub embed_subtitles: Option<bool>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct BridgeProbeRequest {
+    pub url: String,
+    pub referrer: Option<String>,
+    pub user_agent: Option<String>,
+    pub cookies: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -44,6 +58,18 @@ pub struct BridgeUrlEvent {
     pub cookies: Option<String>,
     pub is_media: bool,
     pub auto_started: bool,
+    pub format_selector: Option<String>,
+    pub audio_only: Option<bool>,
+    pub output_format: Option<String>,
+    pub audio_quality: Option<String>,
+    pub embed_subtitles: Option<bool>,
+}
+
+#[derive(Debug, Serialize)]
+struct ProbeResponse {
+    ok: bool,
+    result: Option<MediaProbeResult>,
+    message: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -119,40 +145,90 @@ struct BridgeAppState {
     registry: Arc<BridgeRegistry>,
 }
 
+fn extract_ext_lower(raw: &str) -> Option<String> {
+    let without_query = raw.split(['?', '#']).next().unwrap_or(raw);
+    let last_segment = without_query.rsplit(['/', '\\']).next().unwrap_or(without_query);
+    let (_, ext) = last_segment.rsplit_once('.')?;
+    let clean = ext.trim().to_lowercase();
+    if clean.is_empty() || clean.len() > 10 {
+        None
+    } else {
+        Some(clean)
+    }
+}
+
+fn is_split_rar_ext(ext: &str) -> bool {
+    let bytes = ext.as_bytes();
+    bytes.len() >= 2
+        && bytes[0] == b'r'
+        && (bytes[1] == b'0' || bytes[1] == b'1')
+        && bytes[1..].iter().all(|b| b.is_ascii_digit())
+}
+
 fn infer_category_for_bridge(url: &str, filename: Option<&str>, is_media: bool) -> DownloadCategory {
     if is_media {
         return DownloadCategory::Video;
     }
-    let combined = format!("{} {}", url, filename.unwrap_or("")).to_lowercase();
-    if combined.ends_with(".mp3")
-        || combined.ends_with(".flac")
-        || combined.ends_with(".wav")
-        || combined.ends_with(".m4a")
-    {
+    let ext = filename
+        .and_then(extract_ext_lower)
+        .or_else(|| extract_ext_lower(url))
+        .unwrap_or_default();
+
+    if matches!(
+        ext.as_str(),
+        "3gp"
+            | "asf"
+            | "avi"
+            | "f4v"
+            | "flv"
+            | "m4v"
+            | "mkv"
+            | "mov"
+            | "mp4"
+            | "mpe"
+            | "mpeg"
+            | "mpg"
+            | "ogv"
+            | "qt"
+            | "rm"
+            | "rmvb"
+            | "ts"
+            | "webm"
+            | "wmv"
+    ) {
+        return DownloadCategory::Video;
+    }
+    if matches!(
+        ext.as_str(),
+        "aac" | "aif" | "flac" | "m4a" | "mp3" | "mpa" | "ogg" | "opus" | "ra" | "wav" | "wma"
+    ) {
         return DownloadCategory::Music;
     }
-    if combined.ends_with(".zip")
-        || combined.ends_with(".rar")
-        || combined.ends_with(".7z")
-        || combined.ends_with(".tar")
-        || combined.ends_with(".gz")
-        || combined.ends_with(".iso")
+    if is_split_rar_ext(&ext)
+        || matches!(
+            ext.as_str(),
+            "7z" | "ace"
+                | "arj"
+                | "bz2"
+                | "gz"
+                | "gzip"
+                | "lzh"
+                | "rar"
+                | "sea"
+                | "sit"
+                | "sitx"
+                | "tar"
+                | "z"
+                | "zip"
+        )
     {
         return DownloadCategory::Compressed;
     }
-    if combined.ends_with(".exe")
-        || combined.ends_with(".msi")
-        || combined.ends_with(".dmg")
-        || combined.ends_with(".pkg")
-    {
+    if matches!(
+        ext.as_str(),
+        "apk" | "appimage" | "bin" | "deb" | "dmg" | "exe" | "img" | "iso" | "msi" | "msu" | "pkg" | "rpm"
+    ) {
         return DownloadCategory::Programs;
-    }
-    if combined.ends_with(".mp4")
-        || combined.ends_with(".mkv")
-        || combined.ends_with(".webm")
-        || combined.ends_with(".mov")
-    {
-        return DownloadCategory::Video;
     }
     DownloadCategory::Documents
 }
@@ -163,6 +239,50 @@ async fn handle_health() -> Json<HealthResponse> {
         app: "ThaiDM",
         version: env!("CARGO_PKG_VERSION"),
     })
+}
+
+async fn handle_probe(
+    State(state): State<BridgeAppState>,
+    Json(payload): Json<BridgeProbeRequest>,
+) -> (StatusCode, Json<ProbeResponse>) {
+    let trimmed_url = payload.url.trim().to_string();
+    if !(trimmed_url.starts_with("http://") || trimmed_url.starts_with("https://")) {
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(ProbeResponse {
+                ok: false,
+                result: None,
+                message: Some("URL must start with http:// or https://".to_string()),
+            }),
+        );
+    }
+
+    match probe_media(
+        &state.app,
+        &trimmed_url,
+        payload.referrer.as_deref(),
+        payload.user_agent.as_deref(),
+        payload.cookies.as_deref(),
+    )
+    .await
+    {
+        Ok(res) => (
+            StatusCode::OK,
+            Json(ProbeResponse {
+                ok: true,
+                result: Some(res),
+                message: None,
+            }),
+        ),
+        Err(err) => (
+            StatusCode::OK,
+            Json(ProbeResponse {
+                ok: false,
+                result: None,
+                message: Some(err),
+            }),
+        ),
+    }
 }
 
 async fn handle_add(
@@ -192,7 +312,8 @@ async fn handle_add(
 
     if auto_start {
         let (default_fmt, default_audio_only) = current_settings.default_format_selector();
-        let category = if is_media && default_audio_only {
+        let effective_audio_only = payload.audio_only.unwrap_or(is_media && default_audio_only);
+        let category = if is_media && effective_audio_only {
             DownloadCategory::Music
         } else {
             infer_category_for_bridge(&trimmed_url, payload.filename.as_deref(), is_media)
@@ -203,12 +324,18 @@ async fn handle_add(
             save_dir: current_settings.default_download_dir.clone(),
             category,
             start_now: true,
-            format_selector: if is_media {
-                Some(default_fmt.to_string())
-            } else {
-                None
-            },
-            audio_only: Some(is_media && default_audio_only),
+            format_selector: payload.format_selector.clone().or_else(|| {
+                if is_media {
+                    Some(default_fmt.to_string())
+                } else {
+                    None
+                }
+            }),
+            audio_only: Some(effective_audio_only),
+            is_media: Some(is_media),
+            output_format: payload.output_format.clone(),
+            audio_quality: payload.audio_quality.clone(),
+            embed_subtitles: payload.embed_subtitles,
             source_label: Some("Browser Extension".to_string()),
             referrer: payload.referrer.clone(),
             user_agent: payload.user_agent.clone(),
@@ -236,6 +363,11 @@ async fn handle_add(
         cookies: payload.cookies,
         is_media,
         auto_started: auto_start,
+        format_selector: payload.format_selector,
+        audio_only: payload.audio_only,
+        output_format: payload.output_format,
+        audio_quality: payload.audio_quality,
+        embed_subtitles: payload.embed_subtitles,
     };
     if was_unloaded {
         state.registry.set_pending_url(event_payload.clone());
@@ -292,6 +424,7 @@ pub fn spawn_localhost_bridge(
     let router = Router::new()
         .route("/health", get(handle_health))
         .route("/add", post(handle_add))
+        .route("/probe", post(handle_probe))
         .layer(cors)
         .with_state(state);
 

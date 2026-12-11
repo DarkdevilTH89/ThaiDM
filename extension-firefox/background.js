@@ -17,7 +17,12 @@ const { getSettings, saveSettings, bridgeBase, isHttpUrl, isMediaUrl, hostMatche
 const HEALTH_TIMEOUT_MS = 600;
 const HEALTH_CACHE_MS = 3000;
 const ADD_TIMEOUT_MS = 4000;
+const PROBE_TIMEOUT_MS = 20000;
 const MB = 1024 * 1024;
+const MAX_MEDIA_PER_TAB = 25;
+
+// Per-tab sniffed media streams: tabId -> Map<url, MediaEntry>
+const tabMediaMap = new Map();
 
 const MENU = Object.freeze({
   LINK: "thaidm-link",
@@ -111,9 +116,44 @@ async function getCookiesHeader(url, cookieStoreId) {
   }
 }
 
+async function probeBridge(payload) {
+  const settings = await getSettings();
+  const cookies =
+    payload.cookies ??
+    (await getCookiesHeader(payload.url, payload.cookieStoreId)) ??
+    (payload.referrer ? await getCookiesHeader(payload.referrer, payload.cookieStoreId) : undefined);
+
+  try {
+    const resp = await fetchWithTimeout(
+      `${bridgeBase(settings)}/probe`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          url: payload.url,
+          referrer: payload.referrer || undefined,
+          user_agent: navigator.userAgent,
+          cookies: cookies || undefined,
+        }),
+      },
+      PROBE_TIMEOUT_MS
+    );
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.ok) {
+      return { ok: false, offline: false, message: data.message || `Probe failed (HTTP ${resp.status})` };
+    }
+    return { ok: true, offline: false, result: data.result };
+  } catch {
+    return { ok: false, offline: true, message: "ไทยDM desktop app is not running." };
+  }
+}
+
 async function sendToBridge(payload) {
   const settings = await getSettings();
-  const cookies = payload.cookies ?? (await getCookiesHeader(payload.url, payload.cookieStoreId));
+  const cookies =
+    payload.cookies ??
+    (await getCookiesHeader(payload.url, payload.cookieStoreId)) ??
+    (payload.referrer ? await getCookiesHeader(payload.referrer, payload.cookieStoreId) : undefined);
   const body = {
     url: payload.url,
     filename: payload.filename || undefined,
@@ -122,6 +162,11 @@ async function sendToBridge(payload) {
     cookies: cookies || undefined,
     is_media: typeof payload.is_media === "boolean" ? payload.is_media : isMediaUrl(payload.url),
     auto_start: resolveAutoStart(payload.auto_start, settings),
+    format_selector: payload.format_selector || undefined,
+    audio_only: typeof payload.audio_only === "boolean" ? payload.audio_only : undefined,
+    output_format: payload.output_format || undefined,
+    audio_quality: payload.audio_quality || undefined,
+    embed_subtitles: typeof payload.embed_subtitles === "boolean" ? payload.embed_subtitles : undefined,
   };
 
   try {
@@ -232,6 +277,16 @@ function isExcluded(settings, ...urls) {
   });
 }
 
+const INLINE_IMAGE_EXTS = new Set(["jpg", "jpeg", "png", "gif", "bmp"]);
+
+function isCapturedExt(ext, settings) {
+  if (!ext) return false;
+  if (settings.captureExtensions.includes(ext)) return true;
+  // Support split RAR volumes (r0*, r1*) whenever rar is enabled
+  if (/^r[01]\d*$/.test(ext) && settings.captureExtensions.includes("rar")) return true;
+  return false;
+}
+
 /**
  * Decides whether a response is a download we should hand to ไทยDM.
  * Returns { capture: boolean, filename }.
@@ -251,8 +306,12 @@ function evaluateResponse({ url, type, headers }, settings) {
   if (type === "sub_frame" && !cd.attachment && !DOWNLOAD_MIMES.has(mime)) {
     return { capture: false, filename };
   }
+  // Common web images opened directly in a tab should still display inline unless forced as attachment.
+  if (!cd.attachment && INLINE_IMAGE_EXTS.has(ext) && mime.startsWith("image/")) {
+    return { capture: false, filename };
+  }
 
-  if (ext && settings.captureExtensions.includes(ext)) {
+  if (isCapturedExt(ext, settings)) {
     const tooSmall = size >= 0 && size < settings.minSizeKB * 1024;
     return { capture: !tooSmall, filename };
   }
@@ -327,6 +386,159 @@ browser.webRequest.onHeadersReceived.addListener(
 );
 
 // ---------------------------------------------------------------------------
+// 1b. Passive universal media stream sniffer (HLS .m3u8, DASH .mpd, Video, Audio)
+// ---------------------------------------------------------------------------
+
+function formatSizeShort(bytes) {
+  if (!bytes || bytes <= 0) return "";
+  if (bytes >= 1024 * MB) return `${(bytes / (1024 * MB)).toFixed(2)} GB`;
+  if (bytes >= MB) return `${(bytes / MB).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} B`;
+}
+
+function isSegmentOrNoiseUrl(url) {
+  const lower = url.toLowerCase();
+  const pathPart = lower.split("?")[0];
+  if (/\.(ts|m4s|cmfv|cmfa|vtt|srt|key|jpe?g|png|webp|gif|svg|css|js)$/.test(pathPart)) return true;
+  if (
+    lower.includes("googlevideo.com/videoplayback") ||
+    /[?&](range|sq|rn|rbuf|bytestart|byteend)=/.test(lower) ||
+    /\/(seg|chunk|frag|segment|part)[-_]?\d+/i.test(pathPart) ||
+    /\/init\.(mp4|m4s)/i.test(pathPart)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function classifyMediaStream(details) {
+  const url = details.url;
+  if (!isHttpUrl(url) || isSegmentOrNoiseUrl(url)) return null;
+  if (url.startsWith("http://127.0.0.1:")) return null;
+
+  const mime = headerValue(details.responseHeaders, "content-type").split(";")[0].trim().toLowerCase();
+  const size = responseSize(details.responseHeaders);
+  const validSize = size > 0 ? size : 0;
+
+  let pathname = "";
+  let filename = "";
+  try {
+    const parsed = new URL(url);
+    pathname = parsed.pathname.toLowerCase();
+    filename = basename(safeDecode(parsed.pathname));
+  } catch {
+    pathname = url.toLowerCase();
+  }
+
+  if (
+    pathname.endsWith(".m3u8") ||
+    mime === "application/vnd.apple.mpegurl" ||
+    mime === "application/x-mpegurl" ||
+    mime === "audio/mpegurl" ||
+    mime === "audio/x-mpegurl"
+  ) {
+    const isMaster = /master|index|playlist|manifest/i.test(pathname);
+    return {
+      url,
+      kind: "hls",
+      badge: "HLS",
+      label: filename || (isMaster ? "HLS Master Stream (.m3u8)" : "HLS Video Stream (.m3u8)"),
+      mime: mime || "application/vnd.apple.mpegurl",
+      size: validSize,
+      priority: isMaster ? 100 : 90,
+      is_media: true,
+    };
+  }
+
+  if (pathname.endsWith(".mpd") || mime === "application/dash+xml") {
+    return {
+      url,
+      kind: "dash",
+      badge: "DASH",
+      label: filename || "DASH Video Stream (.mpd)",
+      mime: mime || "application/dash+xml",
+      size: validSize,
+      priority: 95,
+      is_media: true,
+    };
+  }
+
+  const isVideoExt = /\.(3gp|asf|avi|f4v|flv|m4v|mkv|mov|mp4|mpe|mpeg|mpg|ogv|qt|rm|rmvb|webm|wmv)$/.test(pathname);
+  const isVideoMime = mime.startsWith("video/") && mime !== "video/mp2t";
+  if (isVideoMime || isVideoExt) {
+    if (validSize > 0 && validSize < 150 * 1024) return null;
+    const ext = extOf(filename).toUpperCase() || mime.split("/")[1]?.toUpperCase() || "VIDEO";
+    return {
+      url,
+      kind: "video",
+      badge: ext.slice(0, 5),
+      label: filename || `Video Stream (${ext})`,
+      mime: mime || "video/mp4",
+      size: validSize,
+      priority: validSize > 0 ? 70 + Math.min(20, Math.floor(validSize / (5 * MB))) : 70,
+      is_media: false,
+    };
+  }
+
+  const isAudioExt = /\.(aac|aif|flac|m4a|mp3|mpa|ogg|opus|ra|wav|wma)$/.test(pathname);
+  const isAudioMime = mime.startsWith("audio/");
+  if (isAudioMime || isAudioExt) {
+    if (validSize > 0 && validSize < 40 * 1024) return null;
+    const ext = extOf(filename).toUpperCase() || "AUDIO";
+    return {
+      url,
+      kind: "audio",
+      badge: ext.slice(0, 5),
+      label: filename || `Audio Stream (${ext})`,
+      mime: mime || "audio/mpeg",
+      size: validSize,
+      priority: 60,
+      is_media: false,
+    };
+  }
+  return null;
+}
+
+function getTabMediaList(tabId) {
+  const map = tabMediaMap.get(tabId);
+  if (!map) return [];
+  return Array.from(map.values()).sort((a, b) => (b.priority !== a.priority ? b.priority - a.priority : b.detectedAt - a.detectedAt));
+}
+
+browser.webRequest.onHeadersReceived.addListener(
+  (details) => {
+    if (details.tabId < 0 || details.statusCode < 200 || details.statusCode >= 300) return;
+    const entry = classifyMediaStream(details);
+    if (!entry) return;
+    let map = tabMediaMap.get(details.tabId);
+    if (!map) {
+      map = new Map();
+      tabMediaMap.set(details.tabId, map);
+    }
+    const prev = map.get(entry.url);
+    map.set(entry.url, {
+      ...entry,
+      sizeText: formatSizeShort(entry.size),
+      referrer: details.originUrl || details.documentUrl || undefined,
+      detectedAt: prev ? prev.detectedAt : Date.now(),
+    });
+    if (map.size > MAX_MEDIA_PER_TAB) {
+      const top = getTabMediaList(details.tabId).slice(0, MAX_MEDIA_PER_TAB);
+      tabMediaMap.set(details.tabId, new Map(top.map((i) => [i.url, i])));
+    }
+    browser.tabs.sendMessage(details.tabId, { type: "MEDIA_DETECTED", items: getTabMediaList(details.tabId) }).catch(() => {});
+  },
+  { urls: ["http://*/*", "https://*/*"] },
+  ["responseHeaders"]
+);
+
+browser.tabs.onRemoved.addListener((tabId) => tabMediaMap.delete(tabId));
+browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.url) tabMediaMap.delete(tabId);
+});
+
+// ---------------------------------------------------------------------------
 // 2. Safety net: downloads Firefox already started
 // ---------------------------------------------------------------------------
 
@@ -341,7 +553,7 @@ browser.downloads.onCreated.addListener(async (item) => {
     const filename = basename(item.filename) || filenameFromUrl(item.url);
     const ext = extOf(filename);
     const size = typeof item.totalBytes === "number" ? item.totalBytes : -1;
-    const extMatch = ext && settings.captureExtensions.includes(ext) && !(size >= 0 && size < settings.minSizeKB * 1024);
+    const extMatch = isCapturedExt(ext, settings) && !(size >= 0 && size < settings.minSizeKB * 1024);
     const bigEnough = settings.largeFileMB > 0 && size >= settings.largeFileMB * MB;
     if (!extMatch && !bigEnough) return;
 
@@ -374,9 +586,8 @@ async function createMenus() {
   browser.menus.create({ id: MENU.MEDIA, title: "Download this media with ไทยDM", contexts: ["video", "audio", "image"], icons });
   browser.menus.create({
     id: MENU.PAGE,
-    title: "Grab video from this page with ไทยDM",
+    title: "Grab media from this page with ไทยDM",
     contexts: ["page", "frame"],
-    documentUrlPatterns: mediaPatterns(),
     icons,
   });
   browser.menus.create({ id: MENU.TAB, title: "Send tab to ไทยDM", contexts: ["tab"], icons });
@@ -479,10 +690,28 @@ browser.runtime.onMessage.addListener((message, sender) => {
       return saveSettings(message.settings);
     case "GRAB_TAB":
       return grabActiveTab();
+    case "GET_TAB_MEDIA": {
+      const tabId = sender?.tab?.id;
+      return Promise.resolve({ ok: true, items: typeof tabId === "number" ? getTabMediaList(tabId) : [] });
+    }
+    case "PROBE_MEDIA": {
+      const url = message.payload?.url || sender?.tab?.url;
+      if (!isHttpUrl(url)) return Promise.resolve({ ok: false, message: "No valid http(s) URL found." });
+      return probeBridge({
+        url,
+        referrer: message.payload?.referrer || sender?.tab?.url,
+        cookieStoreId: sender?.tab?.cookieStoreId,
+      });
+    }
     case "SEND_URL": {
       const url = message.payload?.url || sender?.tab?.url;
       if (!isHttpUrl(url)) return Promise.resolve({ ok: false, message: "No valid http(s) URL found." });
-      return sendToBridge({ ...message.payload, url, referrer: message.payload?.referrer || sender?.tab?.url });
+      return sendToBridge({
+        ...message.payload,
+        url,
+        referrer: message.payload?.referrer || sender?.tab?.url,
+        cookieStoreId: sender?.tab?.cookieStoreId,
+      });
     }
     default:
       return undefined;

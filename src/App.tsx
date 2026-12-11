@@ -45,6 +45,11 @@ interface AddModalState {
   initialReferrer?: string;
   initialUserAgent?: string;
   initialCookies?: string;
+  initialFormatSelector?: string;
+  initialAudioOnly?: boolean;
+  initialOutputFormat?: string;
+  initialAudioQuality?: string;
+  initialEmbedSubtitles?: boolean;
 }
 
 interface ContextMenuState {
@@ -112,6 +117,11 @@ export const App: React.FC = () => {
             initialReferrer: pendingBridge.referrer || undefined,
             initialUserAgent: pendingBridge.userAgent || undefined,
             initialCookies: pendingBridge.cookies || undefined,
+            initialFormatSelector: pendingBridge.formatSelector || undefined,
+            initialAudioOnly: pendingBridge.audioOnly ?? undefined,
+            initialOutputFormat: pendingBridge.outputFormat || undefined,
+            initialAudioQuality: pendingBridge.audioQuality || undefined,
+            initialEmbedSubtitles: pendingBridge.embedSubtitles ?? undefined,
           });
           showToast("Received URL from Browser Extension.");
         }
@@ -204,6 +214,11 @@ export const App: React.FC = () => {
             initialReferrer: ev.referrer || undefined,
             initialUserAgent: ev.userAgent || undefined,
             initialCookies: ev.cookies || undefined,
+            initialFormatSelector: ev.formatSelector || undefined,
+            initialAudioOnly: ev.audioOnly ?? undefined,
+            initialOutputFormat: ev.outputFormat || undefined,
+            initialAudioQuality: ev.audioQuality || undefined,
+            initialEmbedSubtitles: ev.embedSubtitles ?? undefined,
           });
           showToast("Received URL from Browser Extension.");
         }
@@ -337,8 +352,12 @@ export const App: React.FC = () => {
     saveDir: string;
     category: DownloadCategory;
     startNow: boolean;
+    isMedia?: boolean;
     formatSelector?: string;
     audioOnly?: boolean;
+    outputFormat?: string;
+    audioQuality?: string;
+    embedSubtitles?: boolean;
     sourceLabel?: string;
     referrer?: string;
     userAgent?: string;
@@ -512,6 +531,11 @@ export const App: React.FC = () => {
           initialReferrer={addModal.initialReferrer}
           initialUserAgent={addModal.initialUserAgent}
           initialCookies={addModal.initialCookies}
+          initialFormatSelector={addModal.initialFormatSelector}
+          initialAudioOnly={addModal.initialAudioOnly}
+          initialOutputFormat={addModal.initialOutputFormat}
+          initialAudioQuality={addModal.initialAudioQuality}
+          initialEmbedSubtitles={addModal.initialEmbedSubtitles}
           onClose={() => setAddModal(null)}
           onSubmit={handleAddDownload}
         />

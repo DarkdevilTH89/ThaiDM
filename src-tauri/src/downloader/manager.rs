@@ -77,7 +77,9 @@ impl DownloadManager {
         }
 
         let audio_only = req.audio_only.unwrap_or(false);
-        let is_media = is_media_site_url(&trimmed_url) || req.format_selector.is_some();
+        let is_media = req.is_media.unwrap_or(false)
+            || is_media_site_url(&trimmed_url)
+            || req.format_selector.is_some();
 
         let mut file_name = req
             .file_name
@@ -88,9 +90,22 @@ impl DownloadManager {
             .unwrap_or_else(|| infer_filename_from_url(&trimmed_url, audio_only));
 
         if is_media {
-            let desired_ext = if audio_only { ".mp3" } else { ".mp4" };
-            if !file_name.to_lowercase().ends_with(desired_ext) {
-                file_name.push_str(desired_ext);
+            let desired_ext_clean = req
+                .output_format
+                .as_deref()
+                .map(|e| e.trim().trim_start_matches('.').to_lowercase())
+                .filter(|e| !e.is_empty())
+                .unwrap_or_else(|| if audio_only { "mp3".to_string() } else { "mp4".to_string() });
+            let desired_ext = format!(".{desired_ext_clean}");
+            if !file_name.to_lowercase().ends_with(&desired_ext) {
+                for strip in [".mp4", ".mkv", ".webm", ".mov", ".mp3", ".m4a", ".flac", ".wav", ".opus", ".m3u8", ".mpd"] {
+                    if file_name.to_lowercase().ends_with(strip) {
+                        let new_len = file_name.len().saturating_sub(strip.len());
+                        file_name.truncate(new_len);
+                        break;
+                    }
+                }
+                file_name.push_str(&desired_ext);
             }
         }
 
@@ -123,6 +138,9 @@ impl DownloadManager {
             is_media,
             format_selector: req.format_selector,
             audio_only,
+            output_format: req.output_format,
+            audio_quality: req.audio_quality,
+            embed_subtitles: req.embed_subtitles.unwrap_or(false),
             error_message: None,
             referrer: req.referrer,
             user_agent: req.user_agent,

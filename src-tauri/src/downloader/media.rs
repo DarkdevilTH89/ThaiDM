@@ -32,24 +32,53 @@ fn configure_hidden(cmd: &mut Command) {
     }
 }
 
-/// Probe a YouTube, TikTok, Facebook, Instagram, X, or social video URL via `yt-dlp --dump-single-json`.
-pub async fn probe_media(app: &AppHandle, url: &str) -> Result<MediaProbeResult, String> {
+fn apply_request_headers(
+    args: &mut Vec<String>,
+    referrer: Option<&str>,
+    user_agent: Option<&str>,
+    cookies: Option<&str>,
+) {
+    if let Some(ref_url) = referrer.map(str::trim).filter(|s| !s.is_empty()) {
+        args.push("--referer".to_string());
+        args.push(ref_url.to_string());
+    }
+    if let Some(ua) = user_agent.map(str::trim).filter(|s| !s.is_empty()) {
+        args.push("--user-agent".to_string());
+        args.push(ua.to_string());
+    }
+    if let Some(cookie_hdr) = cookies.map(str::trim).filter(|s| !s.is_empty()) {
+        args.push("--add-header".to_string());
+        args.push(format!("Cookie:{cookie_hdr}"));
+    }
+}
+
+/// Probe any video, audio, HLS/DASH stream, or streaming platform URL via `yt-dlp --dump-single-json`.
+pub async fn probe_media(
+    app: &AppHandle,
+    url: &str,
+    referrer: Option<&str>,
+    user_agent: Option<&str>,
+    cookies: Option<&str>,
+) -> Result<MediaProbeResult, String> {
     let yt_dlp = resolve_sidecar_binary(app, "yt-dlp").ok_or_else(|| {
         "yt-dlp sidecar binary not found. Run `npm run fetch-sidecars` to install yt-dlp and ffmpeg."
             .to_string()
     })?;
 
+    let mut args: Vec<String> = vec![
+        "--dump-single-json".to_string(),
+        "--no-warnings".to_string(),
+        "--no-playlist".to_string(),
+        "--skip-download".to_string(),
+    ];
+    apply_request_headers(&mut args, referrer, user_agent, cookies);
+    args.push(url.to_string());
+
     let mut cmd = Command::new(&yt_dlp);
     configure_hidden(&mut cmd);
-    cmd.args([
-        "--dump-single-json",
-        "--no-warnings",
-        "--no-playlist",
-        "--skip-download",
-        url,
-    ])
-    .stdout(Stdio::piped())
-    .stderr(Stdio::piped());
+    cmd.args(&args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
 
     let output = cmd
         .output()
@@ -83,43 +112,66 @@ pub async fn probe_media(app: &AppHandle, url: &str) -> Result<MediaProbeResult,
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
 
-    // Collect available video resolutions from yt-dlp `formats`
+    // Collect available video resolutions from yt-dlp `formats` (capped at 4K 2160p max)
     let mut heights: BTreeSet<u64> = BTreeSet::new();
     if let Some(arr) = json.get("formats").and_then(|v| v.as_array()) {
         for fmt in arr {
             if let Some(h) = fmt.get("height").and_then(|v| v.as_u64()) {
-                if h >= 360 {
+                if (240..=2160).contains(&h) {
                     heights.insert(h);
                 }
             }
         }
     }
 
-    let mut options: Vec<MediaFormatOption> = vec![MediaFormatOption {
-        id: "best-mp4".to_string(),
-        label: "Best Quality (MP4)".to_string(),
-        format_selector: "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best".to_string(),
-        ext: "mp4".to_string(),
-        audio_only: false,
-        filesize_approx: json
-            .get("filesize_approx")
-            .and_then(|v| v.as_u64()),
-    }];
+    let approx = json.get("filesize_approx").and_then(|v| v.as_u64());
+    let mut options: Vec<MediaFormatOption> = vec![
+        MediaFormatOption {
+            id: "best-mp4".to_string(),
+            label: "Best Quality up to 4K (MP4)".to_string(),
+            format_selector:
+                "bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160][ext=mp4]/best[height<=2160]/best"
+                    .to_string(),
+            ext: "mp4".to_string(),
+            audio_only: false,
+            filesize_approx: approx,
+        },
+        MediaFormatOption {
+            id: "best-mkv".to_string(),
+            label: "Best Quality up to 4K (MKV — Original Codecs)".to_string(),
+            format_selector: "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best".to_string(),
+            ext: "mkv".to_string(),
+            audio_only: false,
+            filesize_approx: approx,
+        },
+        MediaFormatOption {
+            id: "best-webm".to_string(),
+            label: "Best Quality up to 4K (WebM)".to_string(),
+            format_selector: "bestvideo[height<=2160][ext=webm]+bestaudio[ext=webm]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best"
+                .to_string(),
+            ext: "webm".to_string(),
+            audio_only: false,
+            filesize_approx: None,
+        },
+    ];
 
-    for target_h in [2160_u64, 1440, 1080, 720, 480] {
-        if heights.contains(&target_h) || (heights.is_empty() && (target_h == 1080 || target_h == 720)) {
+    for target_h in [2160_u64, 1440, 1080, 720, 480, 360] {
+        if heights.contains(&target_h)
+            || (heights.is_empty() && matches!(target_h, 1080 | 720 | 480))
+        {
             let tag = match target_h {
                 2160 => "4K 2160p (MP4)",
                 1440 => "2K 1440p (MP4)",
                 1080 => "Full HD 1080p (MP4)",
                 720 => "HD 720p (MP4)",
-                _ => "SD 480p (MP4)",
+                480 => "SD 480p (MP4)",
+                _ => "Low 360p (MP4)",
             };
             options.push(MediaFormatOption {
                 id: format!("mp4-{target_h}p"),
                 label: tag.to_string(),
                 format_selector: format!(
-                    "bestvideo[height<={target_h}][ext=mp4]+bestaudio[ext=m4a]/best[height<={target_h}]/best"
+                    "bestvideo[height<={target_h}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<={target_h}]+bestaudio/best[height<={target_h}]/best"
                 ),
                 ext: "mp4".to_string(),
                 audio_only: false,
@@ -128,14 +180,56 @@ pub async fn probe_media(app: &AppHandle, url: &str) -> Result<MediaProbeResult,
         }
     }
 
-    options.push(MediaFormatOption {
-        id: "audio-mp3".to_string(),
-        label: "Audio Only (MP3 192kbps)".to_string(),
-        format_selector: "bestaudio/best".to_string(),
-        ext: "mp3".to_string(),
-        audio_only: true,
-        filesize_approx: None,
-    });
+    options.extend([
+        MediaFormatOption {
+            id: "audio-mp3-320".to_string(),
+            label: "Audio Only — MP3 (320kbps High)".to_string(),
+            format_selector: "bestaudio/best".to_string(),
+            ext: "mp3".to_string(),
+            audio_only: true,
+            filesize_approx: None,
+        },
+        MediaFormatOption {
+            id: "audio-mp3".to_string(),
+            label: "Audio Only — MP3 (192kbps Standard)".to_string(),
+            format_selector: "bestaudio/best".to_string(),
+            ext: "mp3".to_string(),
+            audio_only: true,
+            filesize_approx: None,
+        },
+        MediaFormatOption {
+            id: "audio-m4a".to_string(),
+            label: "Audio Only — M4A (AAC)".to_string(),
+            format_selector: "bestaudio[ext=m4a]/bestaudio/best".to_string(),
+            ext: "m4a".to_string(),
+            audio_only: true,
+            filesize_approx: None,
+        },
+        MediaFormatOption {
+            id: "audio-flac".to_string(),
+            label: "Audio Only — FLAC (Lossless)".to_string(),
+            format_selector: "bestaudio/best".to_string(),
+            ext: "flac".to_string(),
+            audio_only: true,
+            filesize_approx: None,
+        },
+        MediaFormatOption {
+            id: "audio-wav".to_string(),
+            label: "Audio Only — WAV (Uncompressed)".to_string(),
+            format_selector: "bestaudio/best".to_string(),
+            ext: "wav".to_string(),
+            audio_only: true,
+            filesize_approx: None,
+        },
+        MediaFormatOption {
+            id: "audio-opus".to_string(),
+            label: "Audio Only — Opus".to_string(),
+            format_selector: "bestaudio/best".to_string(),
+            ext: "opus".to_string(),
+            audio_only: true,
+            filesize_approx: None,
+        },
+    ]);
 
     Ok(MediaProbeResult {
         url: url.to_string(),
@@ -270,6 +364,13 @@ async fn execute_yt_dlp_transfer(
         "download:THAIDM_PROG|%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s".to_string(),
     ];
 
+    apply_request_headers(
+        &mut args,
+        item.referrer.as_deref(),
+        item.user_agent.as_deref(),
+        item.cookies.as_deref(),
+    );
+
     let app_settings = app
         .try_state::<Arc<SettingsStore>>()
         .map(|s| s.get())
@@ -284,6 +385,16 @@ async fn execute_yt_dlp_transfer(
     }
 
     if effective_audio_only {
+        let audio_fmt = item
+            .output_format
+            .as_deref()
+            .filter(|f| matches!(*f, "mp3" | "m4a" | "flac" | "wav" | "opus" | "aac" | "vorbis"))
+            .unwrap_or("mp3");
+        let audio_qual = item
+            .audio_quality
+            .as_deref()
+            .filter(|q| !q.trim().is_empty())
+            .unwrap_or("192K");
         args.extend([
             "-f".to_string(),
             item.format_selector
@@ -291,19 +402,34 @@ async fn execute_yt_dlp_transfer(
                 .unwrap_or_else(|| "bestaudio/best".to_string()),
             "-x".to_string(),
             "--audio-format".to_string(),
-            "mp3".to_string(),
+            audio_fmt.to_string(),
             "--audio-quality".to_string(),
-            "192K".to_string(),
+            audio_qual.to_string(),
         ]);
     } else {
+        let merge_fmt = item
+            .output_format
+            .as_deref()
+            .filter(|f| matches!(*f, "mp4" | "mkv" | "webm" | "mov" | "avi" | "flv"))
+            .unwrap_or("mp4");
         args.extend([
             "-f".to_string(),
             item.format_selector
                 .clone()
                 .unwrap_or_else(|| default_selector.to_string()),
             "--merge-output-format".to_string(),
-            "mp4".to_string(),
+            merge_fmt.to_string(),
         ]);
+    }
+
+    if item.embed_subtitles {
+        args.push("--write-subs".to_string());
+        args.push("--write-auto-subs".to_string());
+        args.push("--sub-langs".to_string());
+        args.push("all,-live_chat".to_string());
+        if has_ffmpeg {
+            args.push("--embed-subs".to_string());
+        }
     }
 
     if app_settings.embed_metadata && has_ffmpeg {
@@ -331,6 +457,23 @@ async fn execute_yt_dlp_transfer(
         .stdout
         .take()
         .ok_or_else(|| "Failed to capture yt-dlp stdout".to_string())?;
+    let stderr_handle = child.stderr.take().map(|stderr| {
+        tokio::spawn(async move {
+            let mut buf = String::new();
+            let mut reader = BufReader::new(stderr);
+            let mut line = String::new();
+            while let Ok(n) = reader.read_line(&mut line).await {
+                if n == 0 {
+                    break;
+                }
+                if buf.len() < 4096 {
+                    buf.push_str(&line);
+                }
+                line.clear();
+            }
+            buf
+        })
+    });
     let mut lines = BufReader::new(stdout).lines();
 
     let mut last_emit = Instant::now() - Duration::from_millis(300);
@@ -429,10 +572,19 @@ async fn execute_yt_dlp_transfer(
     };
 
     if !status.success() {
-        return Err(format!(
-            "yt-dlp exited with code {}",
-            status.code().unwrap_or(-1)
-        ));
+        let stderr_text = match stderr_handle {
+            Some(h) => h.await.unwrap_or_default(),
+            None => String::new(),
+        };
+        let detail = stderr_text
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .map(|l| l.trim().to_string());
+        return Err(match detail {
+            Some(d) => format!("yt-dlp failed: {d}"),
+            None => format!("yt-dlp exited with code {}", status.code().unwrap_or(-1)),
+        });
     }
 
     let final_size = fs::metadata(&output_path)

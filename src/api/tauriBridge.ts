@@ -152,7 +152,7 @@ export async function getUpdateStatus(): Promise<AppUpdateStatus> {
   if (!isTauriRuntime()) {
     return {
       phase: "idle",
-      currentVersion: "0.1.41226",
+      currentVersion: "0.12.1169",
       progress: 0,
     };
   }
@@ -186,11 +186,19 @@ export async function listDownloads(): Promise<DownloadItem[]> {
   return raw.map(normalizeRustItem);
 }
 
-export async function probeMedia(url: string): Promise<MediaProbeResult> {
+export async function probeMedia(
+  url: string,
+  headers?: { referrer?: string; userAgent?: string; cookies?: string }
+): Promise<MediaProbeResult> {
   if (!isTauriRuntime()) {
     throw new Error("Media probing requires the Tauri desktop runtime.");
   }
-  return invoke<MediaProbeResult>("probe_media", { url });
+  return invoke<MediaProbeResult>("probe_media", {
+    url,
+    referrer: headers?.referrer ?? null,
+    userAgent: headers?.userAgent ?? null,
+    cookies: headers?.cookies ?? null,
+  });
 }
 
 export async function addDownload(request: {
@@ -199,8 +207,12 @@ export async function addDownload(request: {
   saveDir: string;
   category: DownloadCategory;
   startNow: boolean;
+  isMedia?: boolean;
   formatSelector?: string;
   audioOnly?: boolean;
+  outputFormat?: string;
+  audioQuality?: string;
+  embedSubtitles?: boolean;
   sourceLabel?: string;
   referrer?: string;
   userAgent?: string;

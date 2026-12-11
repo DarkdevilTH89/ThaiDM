@@ -98,6 +98,11 @@ export interface BridgeUrlEvent {
   cookies?: string | null;
   isMedia: boolean;
   autoStarted: boolean;
+  formatSelector?: string | null;
+  audioOnly?: boolean | null;
+  outputFormat?: string | null;
+  audioQuality?: string | null;
+  embedSubtitles?: boolean | null;
 }
 
 export type PreferredQuality = "best_mp4" | "1080p" | "720p" | "audio_mp3";
@@ -201,30 +206,76 @@ const MEDIA_HOSTS = [
   "x.com",
   "vimeo.com",
   "dailymotion.com",
+  "dai.ly",
   "bilibili.com",
+  "b23.tv",
+  "twitch.tv",
+  "kick.com",
+  "rumble.com",
+  "odysee.com",
+  "soundcloud.com",
+  "bandcamp.com",
+  "mixcloud.com",
+  "reddit.com",
+  "v.redd.it",
+  "pinterest.com",
+  "linkedin.com",
+  "threads.net",
+  "nicovideo.jp",
+  "crunchyroll.com",
+  "loom.com",
+  "wistia.com",
+  "streamable.com",
+  "ok.ru",
+  "vk.com",
+  "vkvideo.ru",
+  "rutube.ru",
+  "ted.com",
+  "archive.org",
+  "coub.com",
 ];
 
+export function isStreamManifestUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  const pathPart = lower.split("?")[0] ?? lower;
+  return (
+    pathPart.endsWith(".m3u8") ||
+    pathPart.endsWith(".mpd") ||
+    pathPart.endsWith(".f4m") ||
+    pathPart.includes("/manifest.mpd") ||
+    pathPart.includes(".ism/manifest") ||
+    lower.includes("format=m3u8") ||
+    lower.includes("type=m3u8")
+  );
+}
+
 export function isMediaSiteUrl(url: string): boolean {
+  if (isStreamManifestUrl(url)) return true;
   const lower = url.toLowerCase();
   return MEDIA_HOSTS.some((h) => lower.includes(h));
 }
 
 export function inferCategoryFromUrl(url: string, fileName: string): DownloadCategory {
-  const combined = `${url} ${fileName}`.toLowerCase();
-  if (isMediaSiteUrl(url) || /\.(mp4|mkv|webm|mov|avi)\b/.test(combined)) {
+  const combined = `${url.split(/[?#]/)[0]} ${fileName}`.toLowerCase();
+  if (
+    isMediaSiteUrl(url) ||
+    /\.(3gp|asf|avi|f4v|flv|m4v|mkv|mov|mp4|mpe|mpeg|mpg|ogv|qt|rm|rmvb|ts|webm|wmv)\b/.test(
+      combined
+    )
+  ) {
     return "video";
   }
-  if (/\.(mp3|flac|wav|m4a|aac|ogg)\b/.test(combined)) {
+  if (/\.(aac|aif|flac|m4a|mp3|mpa|ogg|opus|ra|wav|wma)\b/.test(combined)) {
     return "music";
   }
-  if (/\.(pdf|docx?|xlsx?|pptx?|odt|txt|epub)\b/.test(combined)) {
-    return "documents";
+  if (/\.(7z|ace|arj|bz2|gz|gzip|lzh|r[01]\d*|rar|sea|sit|sitx|tar|z|zip)\b/.test(combined)) {
+    return "compressed";
   }
-  if (/\.(exe|msi|dmg|pkg|deb|appimage)\b/.test(combined)) {
+  if (/\.(apk|appimage|bin|deb|dmg|exe|img|iso|msi|msu|pkg|rpm)\b/.test(combined)) {
     return "programs";
   }
-  if (/\.(zip|rar|7z|tar|gz)\b/.test(combined)) {
-    return "compressed";
+  if (/\.(pdf|plj|pps|ppt|pptx|docx?|xlsx?|odt|txt|epub|tif|tiff|jpe?g|png|gif|bmp|webp)\b/.test(combined)) {
+    return "documents";
   }
   return "documents";
 }

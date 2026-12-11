@@ -119,10 +119,14 @@ struct GitHubAsset {
 fn parse_semver(raw: &str) -> Option<(u64, u64, u64)> {
     let cleaned = raw.trim().trim_start_matches(['v', 'V']);
     let core = cleaned.split(['-', '+']).next()?;
-    let mut parts = core.split('.');
-    let major = parts.next()?.parse::<u64>().ok()?;
-    let minor = parts.next().unwrap_or("0").parse::<u64>().ok()?;
-    let patch = parts.next().unwrap_or("0").parse::<u64>().ok()?;
+    let parts: Vec<&str> = core.split('.').collect();
+    let major = parts.first()?.parse::<u64>().ok()?;
+    let minor = parts.get(1).copied().unwrap_or("0").parse::<u64>().ok()?;
+    let patch = parts.get(2).copied().unwrap_or("0").parse::<u64>().ok()?;
+    // Support compact 2-part release tags like `0.121169` matching semver `0.12.1169`
+    if parts.len() == 2 && minor >= 100_000 {
+        return Some((major, minor / 10_000, minor % 10_000));
+    }
     Some((major, minor, patch))
 }
 

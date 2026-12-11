@@ -1,6 +1,6 @@
 {
   "name": "thaidm",
-  "version": "0.1.41226",
+  "version": "0.12.1169",
   "private": true,
   "type": "module",
   "description": "ไทยDM (ThaiDM) — Classic IDM-inspired Desktop Download Manager built with Tauri v2 + React + TypeScript",

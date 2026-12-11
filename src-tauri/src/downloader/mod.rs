@@ -50,6 +50,12 @@ pub struct DownloadItem {
     pub is_media: bool,
     pub format_selector: Option<String>,
     pub audio_only: bool,
+    #[serde(default)]
+    pub output_format: Option<String>,
+    #[serde(default)]
+    pub audio_quality: Option<String>,
+    #[serde(default)]
+    pub embed_subtitles: bool,
     pub error_message: Option<String>,
     #[serde(default)]
     pub referrer: Option<String>,
@@ -70,6 +76,14 @@ pub struct AddDownloadRequest {
     pub start_now: bool,
     pub format_selector: Option<String>,
     pub audio_only: Option<bool>,
+    #[serde(default)]
+    pub is_media: Option<bool>,
+    #[serde(default)]
+    pub output_format: Option<String>,
+    #[serde(default)]
+    pub audio_quality: Option<String>,
+    #[serde(default)]
+    pub embed_subtitles: Option<bool>,
     pub source_label: Option<String>,
     #[serde(default)]
     pub referrer: Option<String>,
@@ -188,21 +202,51 @@ pub fn infer_filename_from_url(raw_url: &str, audio_only: bool) -> String {
     if let Ok(parsed) = url::Url::parse(raw_url) {
         if let Some(mut segments) = parsed.path_segments() {
             if let Some(last) = segments.next_back().filter(|s| !s.is_empty()) {
+                let lower_last = last.to_lowercase();
+                if lower_last.ends_with(".m3u8")
+                    || lower_last.ends_with(".mpd")
+                    || lower_last.ends_with(".f4m")
+                {
+                    let stem = last.rsplit_once('.').map(|(s, _)| s).unwrap_or("stream");
+                    let ext = if audio_only { "mp3" } else { "mp4" };
+                    return sanitize_filename(&format!("{stem}.{ext}"));
+                }
                 if last.contains('.') {
                     return sanitize_filename(last);
                 }
             }
         }
         let host = parsed.host_str().unwrap_or("download").replace("www.", "");
-        let ext = if audio_only { "mp3" } else if is_media_site_url(raw_url) { "mp4" } else { "bin" };
+        let ext = if audio_only {
+            "mp3"
+        } else if is_media_site_url(raw_url) {
+            "mp4"
+        } else {
+            "bin"
+        };
         return sanitize_filename(&format!("{host}_media.{ext}"));
     }
     "thaidm_download.bin".to_string()
 }
 
-pub fn is_media_site_url(raw_url: &str) -> bool {
+pub fn is_stream_manifest_url(raw_url: &str) -> bool {
     let lower = raw_url.to_lowercase();
-    const MEDIA_HOSTS: [&str; 12] = [
+    let path_part = lower.split('?').next().unwrap_or(&lower);
+    path_part.ends_with(".m3u8")
+        || path_part.ends_with(".mpd")
+        || path_part.ends_with(".f4m")
+        || path_part.contains("/manifest.mpd")
+        || path_part.contains(".ism/manifest")
+        || lower.contains("format=m3u8")
+        || lower.contains("type=m3u8")
+}
+
+pub fn is_media_site_url(raw_url: &str) -> bool {
+    if is_stream_manifest_url(raw_url) {
+        return true;
+    }
+    let lower = raw_url.to_lowercase();
+    const MEDIA_HOSTS: [&str; 38] = [
         "youtube.com",
         "youtu.be",
         "music.youtube.com",
@@ -214,7 +258,33 @@ pub fn is_media_site_url(raw_url: &str) -> bool {
         "x.com",
         "vimeo.com",
         "dailymotion.com",
+        "dai.ly",
         "bilibili.com",
+        "b23.tv",
+        "twitch.tv",
+        "kick.com",
+        "rumble.com",
+        "odysee.com",
+        "soundcloud.com",
+        "bandcamp.com",
+        "mixcloud.com",
+        "reddit.com",
+        "v.redd.it",
+        "pinterest.com",
+        "linkedin.com",
+        "threads.net",
+        "nicovideo.jp",
+        "crunchyroll.com",
+        "loom.com",
+        "wistia.com",
+        "streamable.com",
+        "ok.ru",
+        "vk.com",
+        "vkvideo.ru",
+        "rutube.ru",
+        "ted.com",
+        "archive.org",
+        "coub.com",
     ];
     MEDIA_HOSTS.iter().any(|h| lower.contains(h))
 }

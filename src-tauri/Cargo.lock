@@ -4519,7 +4519,7 @@ dependencies = [
 
 [[package]]
 name = "thaidm"
-version = "0.1.41226"
+version = "0.12.1169"
 dependencies = [
  "axum",
  "chrono",
