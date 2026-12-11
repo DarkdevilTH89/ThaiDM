@@ -1,7 +1,7 @@
 /**
- * ไทยDM for Firefox — Universal Floating Media Grabber & Download Options Panel.
- * Detects multimedia on ANY website (streaming platforms, HLS .m3u8, DASH .mpd, HTML5 <video>/<audio>, embeds)
- * and renders a draggable Royal Blue prompt with wide download options inside a closed Shadow DOM.
+ * ไทยDM for Firefox — Universal Floating Media Grabber & 1-Click Format Picker.
+ * Detects multimedia on ANY website (streaming platforms, HLS .m3u8, DASH .mpd, HTML5 <video>/<audio>, embeds).
+ * Shows available format count; clicking opens all formats so 1 click immediately starts the download.
  */
 (() => {
   "use strict";
@@ -29,161 +29,158 @@
     /jwplayer|videojs|embed|player/i,
   ];
 
-  const DEFAULT_FORMAT_PRESETS = [
+  const DEFAULT_FORMATS = [
     {
-      group: "Video — Best Quality (up to 4K Max)",
-      items: [
-        {
-          id: "best-mp4",
-          label: "Best Quality up to 4K (MP4)",
-          formatSelector:
-            "bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160][ext=mp4]/best[height<=2160]/best",
-          outputFormat: "mp4",
-          audioOnly: false,
-        },
-        {
-          id: "best-mkv",
-          label: "Best Quality up to 4K (MKV — Original Codecs)",
-          formatSelector: "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
-          outputFormat: "mkv",
-          audioOnly: false,
-        },
-        {
-          id: "best-webm",
-          label: "Best Quality up to 4K (WebM)",
-          formatSelector:
-            "bestvideo[height<=2160][ext=webm]+bestaudio[ext=webm]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
-          outputFormat: "webm",
-          audioOnly: false,
-        },
-      ],
+      id: "best-mp4",
+      tag: "4K MAX",
+      label: "Best Quality up to 4K (MP4)",
+      formatSelector:
+        "bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160][ext=mp4]/best[height<=2160]/best",
+      outputFormat: "mp4",
+      audioOnly: false,
     },
     {
-      group: "Video — Resolution",
-      items: [
-        {
-          id: "mp4-2160p",
-          label: "4K 2160p (MP4)",
-          formatSelector:
-            "bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
-          outputFormat: "mp4",
-          audioOnly: false,
-        },
-        {
-          id: "mp4-1440p",
-          label: "2K 1440p (MP4)",
-          formatSelector:
-            "bestvideo[height<=1440][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best",
-          outputFormat: "mp4",
-          audioOnly: false,
-        },
-        {
-          id: "mp4-1080p",
-          label: "Full HD 1080p (MP4)",
-          formatSelector:
-            "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
-          outputFormat: "mp4",
-          audioOnly: false,
-        },
-        {
-          id: "mp4-720p",
-          label: "HD 720p (MP4)",
-          formatSelector:
-            "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best",
-          outputFormat: "mp4",
-          audioOnly: false,
-        },
-        {
-          id: "mp4-480p",
-          label: "SD 480p (MP4)",
-          formatSelector:
-            "bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best[height<=480]/best",
-          outputFormat: "mp4",
-          audioOnly: false,
-        },
-        {
-          id: "mp4-360p",
-          label: "Low 360p (MP4)",
-          formatSelector:
-            "bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=360]+bestaudio/best[height<=360]/best",
-          outputFormat: "mp4",
-          audioOnly: false,
-        },
-      ],
+      id: "best-mkv",
+      tag: "MKV",
+      label: "Best Quality up to 4K (MKV)",
+      formatSelector: "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
+      outputFormat: "mkv",
+      audioOnly: false,
     },
     {
-      group: "Audio Only",
-      items: [
-        {
-          id: "audio-mp3-320",
-          label: "MP3 (320kbps High)",
-          formatSelector: "bestaudio/best",
-          outputFormat: "mp3",
-          audioQuality: "320K",
-          audioOnly: true,
-        },
-        {
-          id: "audio-mp3",
-          label: "MP3 (192kbps Standard)",
-          formatSelector: "bestaudio/best",
-          outputFormat: "mp3",
-          audioQuality: "192K",
-          audioOnly: true,
-        },
-        {
-          id: "audio-mp3-128",
-          label: "MP3 (128kbps Compact)",
-          formatSelector: "bestaudio/best",
-          outputFormat: "mp3",
-          audioQuality: "128K",
-          audioOnly: true,
-        },
-        {
-          id: "audio-m4a",
-          label: "M4A (AAC)",
-          formatSelector: "bestaudio[ext=m4a]/bestaudio/best",
-          outputFormat: "m4a",
-          audioQuality: "0",
-          audioOnly: true,
-        },
-        {
-          id: "audio-flac",
-          label: "FLAC (Lossless)",
-          formatSelector: "bestaudio/best",
-          outputFormat: "flac",
-          audioQuality: "0",
-          audioOnly: true,
-        },
-        {
-          id: "audio-wav",
-          label: "WAV (Uncompressed)",
-          formatSelector: "bestaudio/best",
-          outputFormat: "wav",
-          audioQuality: "0",
-          audioOnly: true,
-        },
-        {
-          id: "audio-opus",
-          label: "Opus",
-          formatSelector: "bestaudio/best",
-          outputFormat: "opus",
-          audioQuality: "0",
-          audioOnly: true,
-        },
-      ],
+      id: "best-webm",
+      tag: "WEBM",
+      label: "Best Quality up to 4K (WebM)",
+      formatSelector:
+        "bestvideo[height<=2160][ext=webm]+bestaudio[ext=webm]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
+      outputFormat: "webm",
+      audioOnly: false,
     },
     {
-      group: "Direct Stream",
-      items: [
-        {
-          id: "direct-original",
-          label: "Original Stream / Direct File (No Re-encode)",
-          formatSelector: null,
-          outputFormat: null,
-          audioOnly: false,
-          directOriginal: true,
-        },
-      ],
+      id: "mp4-2160p",
+      tag: "4K",
+      label: "4K 2160p (MP4)",
+      formatSelector:
+        "bestvideo[height<=2160][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=2160]+bestaudio/best[height<=2160]/best",
+      outputFormat: "mp4",
+      audioOnly: false,
+    },
+    {
+      id: "mp4-1440p",
+      tag: "2K",
+      label: "2K 1440p (MP4)",
+      formatSelector:
+        "bestvideo[height<=1440][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1440]+bestaudio/best[height<=1440]/best",
+      outputFormat: "mp4",
+      audioOnly: false,
+    },
+    {
+      id: "mp4-1080p",
+      tag: "1080p",
+      label: "Full HD 1080p (MP4)",
+      formatSelector:
+        "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
+      outputFormat: "mp4",
+      audioOnly: false,
+    },
+    {
+      id: "mp4-720p",
+      tag: "720p",
+      label: "HD 720p (MP4)",
+      formatSelector:
+        "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+      outputFormat: "mp4",
+      audioOnly: false,
+    },
+    {
+      id: "mp4-480p",
+      tag: "480p",
+      label: "SD 480p (MP4)",
+      formatSelector:
+        "bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best[height<=480]/best",
+      outputFormat: "mp4",
+      audioOnly: false,
+    },
+    {
+      id: "mp4-360p",
+      tag: "360p",
+      label: "Low 360p (MP4)",
+      formatSelector:
+        "bestvideo[height<=360][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=360]+bestaudio/best[height<=360]/best",
+      outputFormat: "mp4",
+      audioOnly: false,
+    },
+    {
+      id: "audio-mp3-320",
+      tag: "MP3",
+      label: "Audio — MP3 (320kbps High)",
+      formatSelector: "bestaudio/best",
+      outputFormat: "mp3",
+      audioQuality: "320K",
+      audioOnly: true,
+    },
+    {
+      id: "audio-mp3",
+      tag: "MP3",
+      label: "Audio — MP3 (192kbps Standard)",
+      formatSelector: "bestaudio/best",
+      outputFormat: "mp3",
+      audioQuality: "192K",
+      audioOnly: true,
+    },
+    {
+      id: "audio-mp3-128",
+      tag: "MP3",
+      label: "Audio — MP3 (128kbps Compact)",
+      formatSelector: "bestaudio/best",
+      outputFormat: "mp3",
+      audioQuality: "128K",
+      audioOnly: true,
+    },
+    {
+      id: "audio-m4a",
+      tag: "M4A",
+      label: "Audio — M4A (AAC)",
+      formatSelector: "bestaudio[ext=m4a]/bestaudio/best",
+      outputFormat: "m4a",
+      audioQuality: "0",
+      audioOnly: true,
+    },
+    {
+      id: "audio-flac",
+      tag: "FLAC",
+      label: "Audio — FLAC (Lossless)",
+      formatSelector: "bestaudio/best",
+      outputFormat: "flac",
+      audioQuality: "0",
+      audioOnly: true,
+    },
+    {
+      id: "audio-wav",
+      tag: "WAV",
+      label: "Audio — WAV (Uncompressed)",
+      formatSelector: "bestaudio/best",
+      outputFormat: "wav",
+      audioQuality: "0",
+      audioOnly: true,
+    },
+    {
+      id: "audio-opus",
+      tag: "OPUS",
+      label: "Audio — Opus",
+      formatSelector: "bestaudio/best",
+      outputFormat: "opus",
+      audioQuality: "0",
+      audioOnly: true,
+    },
+    {
+      id: "direct-original",
+      tag: "ORIG",
+      label: "Original Stream / Direct File",
+      formatSelector: null,
+      outputFormat: null,
+      audioOnly: false,
+      directOriginal: true,
     },
   ];
 
@@ -196,8 +193,9 @@
   let panelOpen = false;
   let sniffedMedia = [];
   let probedData = null;
+  let probedForUrl = null;
+  let probingNow = false;
   let selectedSourceUrl = null;
-  let selectedFormatId = "best-mp4";
   let includeSubtitles = false;
   let uiRefs = null;
 
@@ -208,45 +206,49 @@
     .pill {
       display: inline-flex; align-items: center; gap: 7px;
       padding: 6px 9px 6px 11px; border-radius: 999px;
-      border: 1px solid rgba(147, 197, 253, 0.78);
+      border: 1px solid rgba(147, 197, 253, 0.8);
       background: linear-gradient(180deg, #3b82f6 0%, #2563eb 48%, #1e40af 52%, #1d4ed8 100%);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.44), 0 6px 20px rgba(15,23,42,0.4);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.44), 0 6px 20px rgba(15,23,42,0.42);
       color: #fff; font-size: 12px; font-weight: 600; line-height: 1;
-      letter-spacing: 0.01em; cursor: grab; user-select: none; opacity: 0.94;
-      transition: opacity .16s ease, transform .16s ease, box-shadow .16s ease;
+      letter-spacing: 0.01em; cursor: pointer; user-select: none; opacity: 0.95;
+      transition: opacity .15s ease, transform .15s ease, box-shadow .15s ease;
     }
-    .pill:hover { opacity: 1; box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 8px 24px rgba(30,64,175,0.48); }
+    .pill:hover { opacity: 1; box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 8px 24px rgba(30,64,175,0.5); }
     .pill.dragging { cursor: grabbing; opacity: 1; transform: scale(1.02); }
     .pill.success { background: linear-gradient(180deg, #10b981 0%, #059669 52%, #047857 100%); border-color: rgba(167,243,208,0.85); }
     .pill.offline { background: linear-gradient(180deg, #64748b 0%, #475569 52%, #334155 100%); border-color: rgba(203,213,225,0.75); }
     button { all: unset; cursor: pointer; color: inherit; font: inherit; }
     .grab { display: inline-flex; align-items: center; gap: 6px; }
-    .count { display: none; align-items: center; justify-content: center; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px; background: rgba(255,255,255,0.24); font-size: 10px; font-weight: 700; color: #fff; }
+    .count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 5px; border-radius: 999px; background: rgba(255,255,255,0.26); font-size: 10.5px; font-weight: 700; color: #fff; }
     svg { width: 14px; height: 14px; flex-shrink: 0; }
     .chev { width: 13px; height: 13px; transition: transform .16s ease; }
     .close { display: inline-flex; align-items: center; justify-content: center; width: 17px; height: 17px; border-radius: 999px; color: rgba(219,234,254,0.92); font-size: 14px; }
     .close:hover { background: rgba(255,255,255,0.22); color: #fff; }
-    .panel { display: none; width: 318px; border-radius: 12px; border: 1px solid #93c5fd; background: #fff; color: #0f172a; box-shadow: 0 16px 36px rgba(15,23,42,0.35); overflow: hidden; font-size: 12px; }
-    .panel-head { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; background: linear-gradient(180deg, #3b82f6 0%, #2563eb 50%, #1e40af 100%); color: #fff; }
+    .panel { display: none; width: 332px; max-width: calc(100vw - 24px); border-radius: 12px; border: 1px solid #93c5fd; background: #fff; color: #0f172a; box-shadow: 0 18px 40px rgba(15,23,42,0.38); overflow: hidden; font-size: 12px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; background: linear-gradient(180deg, #3b82f6 0%, #2563eb 50%, #1e40af 100%); color: #fff; }
     .panel-title { font-size: 12px; font-weight: 700; }
     .probe-btn { padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35); color: #fff; font-size: 10.5px; font-weight: 600; }
     .probe-btn:hover { background: rgba(255,255,255,0.32); }
     .probe-btn:disabled { opacity: 0.6; cursor: wait; }
-    .panel-body { padding: 11px 12px 12px; display: flex; flex-direction: column; gap: 9px; }
+    .panel-body { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
     .probe-summary { display: none; padding: 6px 8px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .field { display: flex; flex-direction: column; gap: 4px; }
-    .field label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: #475569; }
-    .field select { width: 100%; padding: 6px 8px; border-radius: 7px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 11.5px; font-weight: 600; outline: none; }
-    .field select:focus { border-color: #2563eb; background: #fff; }
-    .check-row { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #334155; cursor: pointer; }
+    .field { display: none; flex-direction: column; gap: 3px; }
+    .field label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: #475569; }
+    .field select { width: 100%; padding: 5px 7px; border-radius: 7px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 11px; font-weight: 600; outline: none; }
+    .hint { font-size: 10.5px; color: #64748b; padding: 0 2px; }
+    .fmt-list { display: flex; flex-direction: column; gap: 4px; max-height: 270px; overflow-y: auto; padding-right: 2px; }
+    .fmt-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 9px; border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc; color: #0f172a; font-size: 11.5px; font-weight: 600; cursor: pointer; transition: background .12s ease, border-color .12s ease, color .12s ease; }
+    .fmt-item:hover { background: #eff6ff; border-color: #3b82f6; color: #1e40af; }
+    .fmt-item:active { background: #dbeafe; }
+    .fmt-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; padding: 2px 5px; border-radius: 5px; background: #1e40af; color: #fff; font-size: 9.5px; font-weight: 700; letter-spacing: 0.02em; flex-shrink: 0; }
+    .fmt-item.is-audio .fmt-tag { background: #0f766e; }
+    .fmt-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fmt-dl { font-size: 13px; font-weight: 700; color: #2563eb; flex-shrink: 0; }
+    .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid #e2e8f0; }
+    .check-row { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #334155; cursor: pointer; }
     .check-row input { margin: 0; accent-color: #2563eb; }
-    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; padding-top: 2px; }
-    .btn-primary { text-align: center; border: 1px solid #1d4ed8; border-radius: 8px; padding: 7px 10px; background: linear-gradient(180deg, #3b82f6 0%, #2563eb 50%, #1e40af 100%); color: #fff; font-size: 11.5px; font-weight: 700; }
-    .btn-primary:hover { opacity: 0.94; }
-    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-secondary { text-align: center; border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; background: #f1f5f9; color: #1e293b; font-size: 11.5px; font-weight: 600; }
-    .btn-secondary:hover { background: #e2e8f0; }
-    .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .open-link { font-size: 11px; font-weight: 700; color: #1d4ed8; cursor: pointer; }
+    .open-link:hover { text-decoration: underline; }
     .status { display: none; padding: 6px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; background: #f1f5f9; color: #334155; }
     .status.ok { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
     .status.err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
@@ -445,25 +447,44 @@
     );
   }
 
-  function findFormatOptionById(id) {
+  function formatTagFromOption(f) {
+    if (f.tag) return f.tag;
+    const id = String(f.id || "").toLowerCase();
+    if (id.includes("2160")) return "4K";
+    if (id.includes("1440")) return "2K";
+    if (id.includes("1080")) return "1080p";
+    if (id.includes("720")) return "720p";
+    if (id.includes("480")) return "480p";
+    if (id.includes("360")) return "360p";
+    if (id === "best-mp4") return "4K MAX";
+    if (f.ext) return String(f.ext).toUpperCase();
+    return f.audioOnly ? "AUDIO" : "VIDEO";
+  }
+
+  function getActiveFormatsList() {
     if (probedData?.formats?.length) {
-      const found = probedData.formats.find((f) => f.id === id);
-      if (found) {
-        return {
-          id: found.id,
-          label: found.label,
-          formatSelector: found.formatSelector,
-          outputFormat: found.ext,
-          audioOnly: Boolean(found.audioOnly),
-          audioQuality: found.id === "audio-mp3-320" ? "320K" : found.id === "audio-mp3" ? "192K" : undefined,
-        };
-      }
+      const mapped = probedData.formats.map((f) => ({
+        id: f.id,
+        tag: formatTagFromOption(f),
+        label: f.label,
+        formatSelector: f.formatSelector,
+        outputFormat: f.ext,
+        audioOnly: Boolean(f.audioOnly),
+        audioQuality: f.id === "audio-mp3-320" ? "320K" : f.id === "audio-mp3" ? "192K" : undefined,
+        directOriginal: false,
+      }));
+      mapped.push({
+        id: "direct-original",
+        tag: "ORIG",
+        label: "Original Stream / Direct File",
+        formatSelector: null,
+        outputFormat: null,
+        audioOnly: false,
+        directOriginal: true,
+      });
+      return mapped;
     }
-    for (const grp of DEFAULT_FORMAT_PRESETS) {
-      const found = grp.items.find((f) => f.id === id);
-      if (found) return found;
-    }
-    return DEFAULT_FORMAT_PRESETS[0].items[0];
+    return DEFAULT_FORMATS;
   }
 
   function formatDuration(seconds) {
@@ -488,7 +509,7 @@
     if (media) {
       const r = media.getBoundingClientRect();
       s.top = `${Math.max(12, Math.min(r.top + 12, innerHeight - 60))}px`;
-      s.right = `${Math.max(12, innerWidth - r.right + 12)}px`;
+      s.right = `${Math.max(12, Math.min(innerWidth - r.right + 12, innerWidth - 260))}px`;
     } else {
       s.top = "72px";
       s.right = "20px";
@@ -510,60 +531,47 @@
     uiRefs.statusEl.style.display = text ? "block" : "none";
   }
 
-  function renderOptionsPanel() {
-    if (!uiRefs) return;
+  async function runAutoProbe(force = false) {
+    if (!uiRefs || probingNow) return;
     const sources = buildMediaSourcesList();
-    const count = Math.max(1, sources.length);
-    uiRefs.countBadge.textContent = String(count);
-    uiRefs.countBadge.style.display = count > 1 ? "inline-flex" : "none";
+    const chosen = sources.find((s) => s.url === selectedSourceUrl) || getBestDefaultSource(sources);
+    const targetUrl = chosen?.url || location.href;
+    if (!force && probedForUrl === targetUrl && probedData) return;
 
-    if (!selectedSourceUrl || !sources.some((s) => s.url === selectedSourceUrl)) {
-      const best = getBestDefaultSource(sources);
-      selectedSourceUrl = best ? best.url : location.href;
-    }
-
-    uiRefs.sourceSelect.textContent = "";
-    for (const s of sources) {
-      const meta = s.sizeText ? ` [${s.sizeText}]` : "";
-      const opt = el("option", { value: s.url }, [`[${s.badge}] ${s.label}${meta}`]);
-      uiRefs.sourceSelect.append(opt);
-    }
-    uiRefs.sourceSelect.value = selectedSourceUrl;
-
-    uiRefs.formatSelect.textContent = "";
-    if (probedData?.formats?.length) {
-      for (const f of probedData.formats) {
-        uiRefs.formatSelect.append(el("option", { value: f.id }, [f.label]));
+    probingNow = true;
+    uiRefs.probeBtn.disabled = true;
+    uiRefs.probeBtn.textContent = "Probing…";
+    try {
+      const res = await send("PROBE_MEDIA", {
+        payload: { url: targetUrl, referrer: location.href },
+      });
+      if (res?.ok && res.result) {
+        probedData = res.result;
+        probedForUrl = targetUrl;
+        renderOptionsPanel();
+      } else if (force) {
+        setStatus(
+          res?.offline
+            ? "ไทยDM isn't running. Launch ไทยDM first."
+            : res?.message || "Could not probe exact formats — click any preset below to download.",
+          "err"
+        );
       }
-      if (!probedData.formats.some((f) => f.id === selectedFormatId)) {
-        selectedFormatId = probedData.formats[0].id;
+    } finally {
+      probingNow = false;
+      if (uiRefs) {
+        uiRefs.probeBtn.disabled = false;
+        uiRefs.probeBtn.textContent = "Refresh";
       }
-      uiRefs.formatSelect.value = selectedFormatId;
-      const dur = formatDuration(probedData.durationSeconds);
-      uiRefs.probeSummary.textContent = `${probedData.title || "Media detected"}${dur ? ` (${dur})` : ""}`;
-      uiRefs.probeSummary.style.display = "block";
-    } else {
-      for (const grp of DEFAULT_FORMAT_PRESETS) {
-        const og = el("optgroup", { label: grp.group });
-        for (const f of grp.items) {
-          og.append(el("option", { value: f.id }, [f.label]));
-        }
-        uiRefs.formatSelect.append(og);
-      }
-      uiRefs.formatSelect.value = selectedFormatId;
-      uiRefs.probeSummary.style.display = "none";
     }
-
-    uiRefs.panel.style.display = panelOpen ? "block" : "none";
-    uiRefs.chevron.style.transform = panelOpen ? "rotate(180deg)" : "rotate(0deg)";
   }
 
-  async function triggerDownload(autoStart) {
+  async function downloadFormat(fmt, autoStart = true) {
     if (!uiRefs) return;
     const sources = buildMediaSourcesList();
     const chosenSource = sources.find((s) => s.url === selectedSourceUrl) || getBestDefaultSource(sources);
     const targetUrl = chosenSource?.url || location.href;
-    const fmt = findFormatOptionById(selectedFormatId);
+
     const isDirectOriginal = Boolean(fmt?.directOriginal);
     const isMedia = isDirectOriginal
       ? Boolean(chosenSource?.kind === "hls" || chosenSource?.kind === "dash" || chosenSource?.kind === "page")
@@ -571,9 +579,7 @@
     const cleanTitle = (probedData?.title || document.title || "").trim().slice(0, 90);
     const suggestedFilename = cleanTitle && fmt?.outputFormat ? `${cleanTitle}.${fmt.outputFormat}` : undefined;
 
-    uiRefs.downloadNowBtn.disabled = true;
-    uiRefs.openAppBtn.disabled = true;
-    setStatus(autoStart ? "Starting download in ไทยDM…" : "Opening in ไทยDM…");
+    setStatus(autoStart ? `Starting "${fmt.label}" in ไทยDM…` : "Opening in ไทยDM…");
 
     const res = await send("SEND_URL", {
       payload: {
@@ -590,18 +596,71 @@
       },
     });
 
-    uiRefs.downloadNowBtn.disabled = false;
-    uiRefs.openAppBtn.disabled = false;
-
     if (res?.ok) {
       uiRefs.pill.classList.add("success");
-      setStatus(res.message || "Sent to ไทยDM ✓", "ok");
+      setStatus(autoStart ? `Download started: ${fmt.label} ✓` : "Opened in ไทยDM ✓", "ok");
       setTimeout(() => uiRefs?.pill?.classList.remove("success"), 2400);
     } else {
       uiRefs.pill.classList.add("offline");
-      setStatus(res?.offline ? "ไทยDM isn't running. Launch ไทยDM first." : res?.message || "Couldn't send.", "err");
-      setTimeout(() => uiRefs?.pill?.classList.remove("offline"), 2600);
+      setStatus(res?.offline ? "ไทยDM isn't running. Launch ไทยDM first." : res?.message || "Couldn't start download.", "err");
+      setTimeout(() => uiRefs?.pill?.classList.remove("offline"), 2800);
     }
+  }
+
+  function renderOptionsPanel() {
+    if (!uiRefs) return;
+    const sources = buildMediaSourcesList();
+    const formats = getActiveFormatsList();
+
+    uiRefs.countBadge.textContent = String(formats.length);
+    uiRefs.countBadge.style.display = "inline-flex";
+
+    if (!selectedSourceUrl || !sources.some((s) => s.url === selectedSourceUrl)) {
+      const best = getBestDefaultSource(sources);
+      selectedSourceUrl = best ? best.url : location.href;
+    }
+
+    if (sources.length > 1) {
+      uiRefs.sourceWrap.style.display = "flex";
+      uiRefs.sourceSelect.textContent = "";
+      for (const s of sources) {
+        const meta = s.sizeText ? ` [${s.sizeText}]` : "";
+        uiRefs.sourceSelect.append(el("option", { value: s.url }, [`[${s.badge}] ${s.label}${meta}`]));
+      }
+      uiRefs.sourceSelect.value = selectedSourceUrl;
+    } else {
+      uiRefs.sourceWrap.style.display = "none";
+    }
+
+    if (probedData?.title) {
+      const dur = formatDuration(probedData.durationSeconds);
+      uiRefs.probeSummary.textContent = `${probedData.title}${dur ? ` (${dur})` : ""}`;
+      uiRefs.probeSummary.style.display = "block";
+    } else {
+      uiRefs.probeSummary.style.display = "none";
+    }
+
+    uiRefs.formatList.textContent = "";
+    formats.forEach((f) => {
+      const btn = el(
+        "button",
+        {
+          class: f.audioOnly ? "fmt-item is-audio" : "fmt-item",
+          type: "button",
+          title: `Click to start downloading ${f.label}`,
+        },
+        [
+          el("span", { class: "fmt-tag" }, [f.tag]),
+          el("span", { class: "fmt-label" }, [f.label]),
+          el("span", { class: "fmt-dl", "aria-hidden": "true" }, ["↓"]),
+        ]
+      );
+      btn.addEventListener("click", () => downloadFormat(f, true));
+      uiRefs.formatList.append(btn);
+    });
+
+    uiRefs.panel.style.display = panelOpen ? "block" : "none";
+    uiRefs.chevron.style.transform = panelOpen ? "rotate(180deg)" : "rotate(0deg)";
   }
 
   function createPill() {
@@ -615,33 +674,33 @@
     style.textContent = STYLE;
 
     const dlIcon = makeSvg(["M12 3v12", "m7 11 5 5 5-5", "M5 20h14"]);
-    const label = el("span", {}, ["Download media? · ไทยDM"]);
-    const countBadge = el("span", { class: "count" }, ["1"]);
+    const label = el("span", {}, ["Download with ไทยDM"]);
+    const countBadge = el("span", { class: "count" }, [String(DEFAULT_FORMATS.length)]);
     const chevron = makeSvg(["m6 9 6 6 6-6"], "chev");
     const toggleBtn = el("button", { class: "grab", type: "button" }, [dlIcon, label, countBadge, chevron]);
     const closeBtn = el("button", { class: "close", type: "button", title: "Hide on this page", "aria-label": "Hide" }, ["×"]);
-    const pill = el("div", { class: "pill", title: "Click for download options · drag to move" }, [toggleBtn, closeBtn]);
+    const pill = el("div", { class: "pill", title: "Click to choose a format & download · drag to move" }, [toggleBtn, closeBtn]);
 
-    const probeBtn = el("button", { class: "probe-btn", type: "button", title: "Query exact resolutions from ไทยDM" }, ["Probe Formats"]);
+    const probeBtn = el("button", { class: "probe-btn", type: "button", title: "Refresh detected formats from ไทยDM" }, ["Refresh"]);
     const panelHead = el("div", { class: "panel-head" }, [
-      el("span", { class: "panel-title" }, ["Download this media with ไทยDM"]),
+      el("span", { class: "panel-title" }, ["Choose format to download (ไทยDM)"]),
       probeBtn,
     ]);
     const probeSummary = el("div", { class: "probe-summary" });
     const sourceSelect = el("select");
-    const formatSelect = el("select");
+    const sourceWrap = el("div", { class: "field" }, [el("label", {}, ["Media Stream"]), sourceSelect]);
+    const hint = el("div", { class: "hint" }, ["Click any format below to start downloading immediately:"]);
+    const formatList = el("div", { class: "fmt-list" });
     const subsCheck = el("input", { type: "checkbox" });
-    const downloadNowBtn = el("button", { class: "btn-primary", type: "button" }, ["Download Now"]);
-    const openAppBtn = el("button", { class: "btn-secondary", type: "button" }, ["Open in ไทยDM"]);
+    const openAppBtn = el("button", { class: "open-link", type: "button" }, ["Open in ไทยDM…"]);
+    const footerRow = el("div", { class: "footer-row" }, [
+      el("label", { class: "check-row" }, [subsCheck, el("span", {}, ["Include Subtitles"])]),
+      openAppBtn,
+    ]);
     const statusEl = el("div", { class: "status" });
 
     const panelBody = el("div", { class: "panel-body" }, [
-      probeSummary,
-      el("div", { class: "field" }, [el("label", {}, ["Detected Media Source"]), sourceSelect]),
-      el("div", { class: "field" }, [el("label", {}, ["Quality & Format"]), formatSelect]),
-      el("label", { class: "check-row" }, [subsCheck, el("span", {}, ["Download & embed subtitles (when available)"])]),
-      el("div", { class: "actions" }, [downloadNowBtn, openAppBtn]),
-      statusEl,
+      probeSummary, sourceWrap, hint, formatList, footerRow, statusEl,
     ]);
     const panel = el("div", { class: "panel" }, [panelHead, panelBody]);
     const wrap = el("div", { class: "wrap" }, [pill, panel]);
@@ -649,23 +708,23 @@
 
     uiRefs = {
       pill, countBadge, chevron, panel, probeBtn, probeSummary,
-      sourceSelect, formatSelect, subsCheck, downloadNowBtn, openAppBtn, statusEl,
+      sourceWrap, sourceSelect, formatList, subsCheck, openAppBtn, statusEl,
     };
 
-    // Drag vs click
-    let down = false, moved = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    // Drag handling — never capture pointer on pointerdown so clicks always fire!
+    let down = false, moved = false, activePointerId = null, sx = 0, sy = 0, ox = 0, oy = 0;
     pill.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
       if (e.composedPath().includes(closeBtn)) return;
-      down = true; moved = false;
+      down = true; moved = false; activePointerId = e.pointerId;
       sx = e.clientX; sy = e.clientY;
       const r = hostEl.getBoundingClientRect();
       ox = r.left; oy = r.top;
-      pill.setPointerCapture(e.pointerId);
     });
-    pill.addEventListener("pointermove", (e) => {
-      if (!down) return;
+    addEventListener("pointermove", (e) => {
+      if (!down || e.pointerId !== activePointerId) return;
       const dx = e.clientX - sx, dy = e.clientY - sy;
-      if (!moved && Math.hypot(dx, dy) > 5) {
+      if (!moved && Math.hypot(dx, dy) > 6) {
         moved = true;
         pill.classList.add("dragging");
       }
@@ -675,19 +734,19 @@
       }
     });
     const endDrag = (e) => {
-      if (!down) return;
-      down = false;
+      if (!down || e.pointerId !== activePointerId) return;
+      down = false; activePointerId = null;
       pill.classList.remove("dragging");
-      try { pill.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
     };
-    pill.addEventListener("pointerup", endDrag);
-    pill.addEventListener("pointercancel", endDrag);
+    addEventListener("pointerup", endDrag);
+    addEventListener("pointercancel", endDrag);
 
     toggleBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       if (moved) { moved = false; return; }
       panelOpen = !panelOpen;
       renderOptionsPanel();
+      if (panelOpen) runAutoProbe(false);
     });
 
     closeBtn.addEventListener("click", (e) => {
@@ -699,43 +758,21 @@
     sourceSelect.addEventListener("change", () => {
       selectedSourceUrl = sourceSelect.value;
       probedData = null;
+      probedForUrl = null;
       renderOptionsPanel();
-    });
-
-    formatSelect.addEventListener("change", () => {
-      selectedFormatId = formatSelect.value;
+      runAutoProbe(false);
     });
 
     subsCheck.addEventListener("change", () => {
       includeSubtitles = subsCheck.checked;
     });
 
-    probeBtn.addEventListener("click", async () => {
-      probeBtn.disabled = true;
-      probeBtn.textContent = "Probing…";
-      setStatus("Fetching available resolutions from ไทยDM…");
-      try {
-        const res = await send("PROBE_MEDIA", {
-          payload: { url: selectedSourceUrl || location.href, referrer: location.href },
-        });
-        if (res?.ok && res.result) {
-          probedData = res.result;
-          setStatus(`Found ${res.result.formats?.length || 0} download options.`, "ok");
-          renderOptionsPanel();
-        } else {
-          setStatus(
-            res?.offline ? "ไทยDM isn't running. Launch ไทยDM first." : res?.message || "Could not probe formats; presets still work.",
-            "err"
-          );
-        }
-      } finally {
-        probeBtn.disabled = false;
-        probeBtn.textContent = "Probe Formats";
-      }
-    });
+    probeBtn.addEventListener("click", () => runAutoProbe(true));
 
-    downloadNowBtn.addEventListener("click", () => triggerDownload(true));
-    openAppBtn.addEventListener("click", () => triggerDownload(false));
+    openAppBtn.addEventListener("click", () => {
+      const formats = getActiveFormatsList();
+      downloadFormat(formats[0], false);
+    });
 
     document.documentElement.append(hostEl);
     position();
@@ -766,6 +803,7 @@
       dismissedForUrl = null;
       dragged = null;
       probedData = null;
+      probedForUrl = null;
       selectedSourceUrl = null;
       panelOpen = false;
       sniffedMedia = [];
