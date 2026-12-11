@@ -69,7 +69,7 @@ for (const htmlRel of [manifest.action?.default_popup, manifest.options_ui?.page
 function collectFiles(dir, base = "") {
   const out = [];
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (d.name.startsWith(".")) continue;
+    if (d.name.startsWith(".") || d.name.endsWith(".zip") || d.name.endsWith(".xpi")) continue;
     const full = path.join(dir, d.name);
     const rel = base ? `${base}/${d.name}` : d.name;
     if (d.isDirectory()) out.push(...collectFiles(full, rel));
