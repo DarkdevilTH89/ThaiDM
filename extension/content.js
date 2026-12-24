@@ -776,25 +776,25 @@
           gap: 7px;
           padding: 6px 9px 6px 11px;
           border-radius: 999px;
-          border: 1px solid rgba(147, 197, 253, 0.8);
-          background: linear-gradient(180deg, #3b82f6 0%, #2563eb 48%, #1e40af 52%, #1d4ed8 100%);
+          border: 1px solid rgba(253, 224, 71, 0.85);
+          background: linear-gradient(180deg, #ef4444 0%, #dc2626 48%, #b91c1c 52%, #991b1b 100%);
           box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.44),
-            0 6px 20px rgba(15, 23, 42, 0.42);
-          color: #ffffff;
+            inset 0 1px 0 rgba(254, 249, 195, 0.55),
+            0 6px 22px rgba(153, 27, 27, 0.48);
+          color: #fffbeb;
           font-size: 12px;
-          font-weight: 600;
+          font-weight: 700;
           letter-spacing: 0.01em;
           cursor: pointer;
           user-select: none;
-          opacity: 0.95;
+          opacity: 0.96;
           transition: opacity 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
         }
         .pill:hover {
           opacity: 1;
           box-shadow:
-            inset 0 1px 0 rgba(255, 255, 255, 0.55),
-            0 8px 24px rgba(30, 64, 175, 0.5);
+            inset 0 1px 0 rgba(254, 249, 195, 0.75),
+            0 8px 26px rgba(185, 28, 28, 0.6);
         }
         .pill.dragging {
           cursor: grabbing;
@@ -827,10 +827,11 @@
           height: 18px;
           padding: 0 5px;
           border-radius: 999px;
-          background: rgba(255, 255, 255, 0.26);
+          background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
           font-size: 10.5px;
-          font-weight: 700;
-          color: #ffffff;
+          font-weight: 800;
+          color: #7f1d1d;
+          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
         }
         .icon { width: 14px; height: 14px; flex-shrink: 0; }
         .chevron { width: 13px; height: 13px; transition: transform 0.16s ease; }
@@ -853,10 +854,10 @@
           width: 332px;
           max-width: calc(100vw - 24px);
           border-radius: 12px;
-          border: 1px solid #93c5fd;
+          border: 1px solid #f59e0b;
           background: #ffffff;
           color: #0f172a;
-          box-shadow: 0 18px 40px rgba(15, 23, 42, 0.38);
+          box-shadow: 0 18px 40px rgba(127, 29, 29, 0.35);
           overflow: hidden;
           font-size: 12px;
         }
@@ -866,8 +867,8 @@
           justify-content: space-between;
           gap: 8px;
           padding: 9px 12px;
-          background: linear-gradient(180deg, #3b82f6 0%, #2563eb 50%, #1e40af 100%);
-          color: #ffffff;
+          background: linear-gradient(180deg, #ef4444 0%, #dc2626 50%, #991b1b 100%);
+          color: #fffbeb;
         }
         .panel-title { font-size: 12px; font-weight: 700; }
         .probe-btn {
@@ -955,12 +956,12 @@
           transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
         }
         .fmt-item:hover {
-          background: #eff6ff;
-          border-color: #3b82f6;
-          color: #1e40af;
+          background: #fef2f2;
+          border-color: #ef4444;
+          color: #991b1b;
         }
         .fmt-item:active {
-          background: #dbeafe;
+          background: #fee2e2;
         }
         .fmt-tag {
           display: inline-flex;
@@ -969,15 +970,16 @@
           min-width: 48px;
           padding: 2px 5px;
           border-radius: 5px;
-          background: #1e40af;
-          color: #ffffff;
+          background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+          color: #fef08a;
           font-size: 9.5px;
-          font-weight: 700;
+          font-weight: 800;
           letter-spacing: 0.02em;
           flex-shrink: 0;
         }
         .fmt-item.is-audio .fmt-tag {
-          background: #0f766e;
+          background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+          color: #fef9c3;
         }
         .fmt-label {
           flex: 1;
@@ -988,8 +990,8 @@
         }
         .fmt-dl {
           font-size: 13px;
-          font-weight: 700;
-          color: #2563eb;
+          font-weight: 800;
+          color: #dc2626;
           flex-shrink: 0;
         }
         .footer-row {
@@ -1281,4 +1283,27 @@
   window.setInterval(syncPill, 1500);
   window.addEventListener("resize", scheduleReposition, { passive: true });
   window.addEventListener("scroll", scheduleReposition, { passive: true });
+
+  // Instant detection when streaming players dynamically inject <video>/<audio>/<iframe>
+  let mutationTimer = null;
+  const observer = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      for (const node of m.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        const tag = node.tagName;
+        if (tag === "VIDEO" || tag === "AUDIO" || tag === "IFRAME" || node.querySelector?.("video,audio,iframe")) {
+          if (!mutationTimer) {
+            mutationTimer = window.setTimeout(() => {
+              mutationTimer = null;
+              syncPill();
+            }, 300);
+          }
+          return;
+        }
+      }
+    }
+  });
+  if (document.documentElement) {
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+  }
 })();

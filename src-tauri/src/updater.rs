@@ -167,11 +167,15 @@ fn pick_installer_asset(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
     }
 }
 
-/// Spawn a non-blocking background update check shortly after startup so boot stays instant.
+/// Spawn a non-blocking background update check shortly after startup and repeat every 6 hours
+/// so ไทยDM stays up to date automatically even when running continuously in the system tray.
 pub fn spawn_startup_update_check(app: AppHandle, registry: Arc<UpdaterRegistry>) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_secs(4)).await;
-        let _ = check_and_download_update(&app, &registry).await;
+        loop {
+            let _ = check_and_download_update(&app, &registry).await;
+            tokio::time::sleep(Duration::from_secs(6 * 60 * 60)).await;
+        }
     });
 }
 
