@@ -4,11 +4,12 @@ use crate::downloader::{
     infer_filename_from_url, is_media_site_url, now_timestamp, sanitize_filename,
     AddDownloadRequest, DownloadItem, DownloadStatus, DownloadStatusEvent, EVENT_DOWNLOAD_STATUS,
 };
+use crate::settings::SettingsStore;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -109,7 +110,8 @@ impl DownloadManager {
             }
         }
 
-        let initial_status = if req.start_now {
+        let can_start_now = req.start_now && self.active_count() < self.max_concurrent(app);
+        let initial_status = if can_start_now {
             DownloadStatus::Downloading
         } else {
             DownloadStatus::Queued
@@ -153,14 +155,72 @@ impl DownloadManager {
             self.persist_snapshot(&guard);
         }
 
-        if req.start_now {
+        if can_start_now {
             self.spawn_worker(app, item.clone());
         }
 
         Ok(item)
     }
 
+    fn max_concurrent(&self, app: &AppHandle) -> usize {
+        app.try_state::<Arc<SettingsStore>>()
+            .map(|s| s.get().max_concurrent as usize)
+            .unwrap_or(16)
+            .clamp(1, 16)
+    }
+
+    fn active_count(&self) -> usize {
+        self.active_tokens.lock().map(|t| t.len()).unwrap_or(0)
+    }
+
+    /// Start any Queued downloads while active transfers are below `max_concurrent` (up to 16).
+    pub fn pump_queue(self: &Arc<Self>, app: &AppHandle) {
+        let limit = self.max_concurrent(app);
+        let active = self.active_count();
+        if active >= limit {
+            return;
+        }
+        let slots = limit - active;
+        let mut to_start: Vec<DownloadItem> = Vec::new();
+        {
+            if let Ok(mut guard) = self.items.lock() {
+                // Start oldest queued items first (new items are inserted at index 0)
+                for item in guard.iter_mut().rev() {
+                    if to_start.len() >= slots {
+                        break;
+                    }
+                    if item.status == DownloadStatus::Queued {
+                        item.status = DownloadStatus::Downloading;
+                        item.error_message = None;
+                        item.last_try_date = now_timestamp();
+                        to_start.push(item.clone());
+                    }
+                }
+                if !to_start.is_empty() {
+                    self.persist_snapshot(&guard);
+                }
+            }
+        }
+
+        for target in to_start {
+            let _ = app.emit(
+                EVENT_DOWNLOAD_STATUS,
+                DownloadStatusEvent {
+                    id: target.id.clone(),
+                    status: DownloadStatus::Downloading,
+                    progress: target.progress,
+                    size_bytes: target.size_bytes,
+                    downloaded_bytes: target.downloaded_bytes,
+                    file_name: target.file_name.clone(),
+                    last_try_date: target.last_try_date.clone(),
+                },
+            );
+            self.spawn_worker(app, target);
+        }
+    }
+
     pub fn resume_download(self: &Arc<Self>, app: &AppHandle, id: &str) -> Result<DownloadItem, String> {
+        let can_start = self.active_count() < self.max_concurrent(app);
         let target: DownloadItem;
         {
             let mut guard = self.items.lock().map_err(|_| "Queue lock poisoned")?;
@@ -176,7 +236,11 @@ impl DownloadManager {
                 return Ok(item.clone());
             }
 
-            item.status = DownloadStatus::Downloading;
+            item.status = if can_start {
+                DownloadStatus::Downloading
+            } else {
+                DownloadStatus::Queued
+            };
             item.error_message = None;
             item.last_try_date = now_timestamp();
             target = item.clone();
@@ -187,7 +251,7 @@ impl DownloadManager {
             EVENT_DOWNLOAD_STATUS,
             DownloadStatusEvent {
                 id: target.id.clone(),
-                status: DownloadStatus::Downloading,
+                status: target.status.clone(),
                 progress: target.progress,
                 size_bytes: target.size_bytes,
                 downloaded_bytes: target.downloaded_bytes,
@@ -196,7 +260,9 @@ impl DownloadManager {
             },
         );
 
-        self.spawn_worker(app, target.clone());
+        if can_start {
+            self.spawn_worker(app, target.clone());
+        }
         Ok(target)
     }
 
@@ -224,7 +290,7 @@ impl DownloadManager {
         Ok(resumed)
     }
 
-    pub fn pause_download(&self, app: &AppHandle, id: &str) -> Result<(), String> {
+    pub fn pause_download(self: &Arc<Self>, app: &AppHandle, id: &str) -> Result<(), String> {
         if let Some(token) = self
             .active_tokens
             .lock()
@@ -263,6 +329,7 @@ impl DownloadManager {
             );
         }
 
+        self.pump_queue(app);
         Ok(())
     }
 

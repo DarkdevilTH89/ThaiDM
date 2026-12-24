@@ -110,6 +110,7 @@ export type PreferredQuality = "best_mp4" | "1080p" | "720p" | "audio_mp3";
 export interface AppSettings {
   defaultDownloadDir: string;
   maxConcurrent: number;
+  askSaveLocation: boolean;
   autoStartBridgeDownloads: boolean;
   minimizeToTrayOnClose: boolean;
   launchAtStartup: boolean;

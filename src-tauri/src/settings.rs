@@ -13,6 +13,8 @@ pub struct AppSettings {
     pub default_download_dir: String,
     #[serde(default = "default_max_concurrent")]
     pub max_concurrent: u32,
+    #[serde(default = "default_true")]
+    pub ask_save_location: bool,
     #[serde(default)]
     pub auto_start_bridge_downloads: bool,
     #[serde(default = "default_true")]
@@ -35,7 +37,7 @@ pub struct AppSettings {
 }
 
 fn default_max_concurrent() -> u32 {
-    3
+    16
 }
 
 fn default_true() -> bool {
@@ -55,6 +57,7 @@ impl Default for AppSettings {
         Self {
             default_download_dir: default_download_dir(),
             max_concurrent: default_max_concurrent(),
+            ask_save_location: true,
             auto_start_bridge_downloads: false,
             minimize_to_tray_on_close: true,
             launch_at_startup: true,
@@ -77,7 +80,7 @@ impl AppSettings {
             self.default_download_dir = trimmed_dir.to_string();
         }
 
-        self.max_concurrent = self.max_concurrent.clamp(1, 8);
+        self.max_concurrent = self.max_concurrent.clamp(1, 16);
 
         if !matches!(
             self.preferred_quality.as_str(),

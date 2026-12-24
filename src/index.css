@@ -49,3 +49,70 @@
   background: linear-gradient(180deg, #60a5fa 0%, #2563eb 45%, #1e40af 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
+
+/* New Year Festive Crimson Red with Golden Particle Effects for Active Downloads */
+@keyframes goldShimmerSlide {
+  0% {
+    background-position: -200% 0, 0 0;
+  }
+  100% {
+    background-position: 200% 0, 0 0;
+  }
+}
+
+@keyframes goldParticleDrift {
+  0% {
+    background-position: 0px 0px, 24px 6px, 48px -4px;
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    background-position: 96px -8px, 120px 2px, 144px -10px;
+    opacity: 0.78;
+  }
+}
+
+.crimson-gold-progress {
+  position: relative;
+  overflow: hidden;
+  background-image:
+    linear-gradient(
+      110deg,
+      transparent 22%,
+      rgba(253, 224, 71, 0.55) 45%,
+      rgba(254, 249, 195, 0.85) 50%,
+      rgba(253, 224, 71, 0.5) 55%,
+      transparent 78%
+    ),
+    linear-gradient(180deg, #ef4444 0%, #dc2626 46%, #b91c1c 54%, #991b1b 100%);
+  background-size: 220% 100%, 100% 100%;
+  animation: goldShimmerSlide 2.1s linear infinite;
+  box-shadow:
+    inset 0 1px 0 rgba(254, 240, 138, 0.65),
+    0 0 8px rgba(220, 38, 38, 0.45);
+}
+
+.crimson-gold-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, rgba(254, 249, 195, 0.98) 1.2px, transparent 1.6px),
+    radial-gradient(circle, rgba(250, 204, 21, 0.95) 1.5px, transparent 2px),
+    radial-gradient(circle, rgba(253, 224, 71, 0.9) 1px, transparent 1.4px);
+  background-size: 32px 10px, 44px 12px, 28px 10px;
+  background-repeat: repeat;
+  animation: goldParticleDrift 2.6s linear infinite;
+}
+
+.downloading-row-festive {
+  background: linear-gradient(90deg, rgba(254, 242, 242, 0.95) 0%, rgba(255, 251, 235, 0.55) 100%);
+  box-shadow: inset 3px 0 0 #dc2626;
+}
+
+.downloading-row-festive:hover {
+  background: linear-gradient(90deg, rgba(254, 226, 226, 0.9) 0%, rgba(254, 243, 199, 0.65) 100%);
+}

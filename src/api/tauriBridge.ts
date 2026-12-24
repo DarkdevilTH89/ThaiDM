@@ -97,7 +97,8 @@ export async function takePendingBridgeUrl(): Promise<BridgeUrlEvent | null> {
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   defaultDownloadDir: "C:\\Users\\Downloads\\ThaiDM",
-  maxConcurrent: 3,
+  maxConcurrent: 16,
+  askSaveLocation: true,
   autoStartBridgeDownloads: false,
   minimizeToTrayOnClose: true,
   launchAtStartup: true,
@@ -152,7 +153,7 @@ export async function getUpdateStatus(): Promise<AppUpdateStatus> {
   if (!isTauriRuntime()) {
     return {
       phase: "idle",
-      currentVersion: "0.12.1169",
+      currentVersion: "0.1.61226",
       progress: 0,
     };
   }

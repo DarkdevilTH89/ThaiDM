@@ -149,9 +149,11 @@ export const DownloadTable: React.FC<DownloadTableProps> = ({
                     className={`cursor-default transition-colors ${
                       isSelected
                         ? "bg-blue-100/85 text-slate-950"
-                        : idx % 2 === 1
-                          ? "bg-slate-50/55 hover:bg-blue-50/55"
-                          : "bg-white hover:bg-blue-50/55"
+                        : item.status === "downloading"
+                          ? "downloading-row-festive"
+                          : idx % 2 === 1
+                            ? "bg-slate-50/55 hover:bg-blue-50/55"
+                            : "bg-white hover:bg-blue-50/55"
                     }`}
                   >
                     <td
@@ -199,7 +201,7 @@ export const DownloadTable: React.FC<DownloadTableProps> = ({
                       {formatBytes(item.sizeBytes)}
                     </td>
 
-                    {/* Status + Glossy Royal Blue Progress Bar */}
+                    {/* Status + Crimson Red & Golden Particle Progress Bar */}
                     <td className="border-r border-[#CBD5E1]/60 px-3 py-2">
                       <div className="flex items-center justify-between text-[11px]">
                         <span
@@ -207,7 +209,7 @@ export const DownloadTable: React.FC<DownloadTableProps> = ({
                             item.status === "completed"
                               ? "text-emerald-700"
                               : item.status === "downloading"
-                                ? "text-[#1E40AF]"
+                                ? "text-red-700"
                                 : item.status === "paused"
                                   ? "text-amber-700"
                                   : item.status === "error"
@@ -217,11 +219,21 @@ export const DownloadTable: React.FC<DownloadTableProps> = ({
                         >
                           {STATUS_TEXT[item.status]}
                         </span>
-                        <span className="font-mono text-[10px] font-semibold text-slate-600">
+                        <span
+                          className={`font-mono text-[10px] font-semibold ${
+                            item.status === "downloading" ? "text-red-700" : "text-slate-600"
+                          }`}
+                        >
                           {Math.round(item.progress)}%
                         </span>
                       </div>
-                      <div className="mt-1 h-2.5 w-full overflow-hidden rounded-sm border border-[#CBD5E1] bg-slate-100 shadow-inner">
+                      <div
+                        className={`mt-1 h-2.5 w-full overflow-hidden rounded-sm border shadow-inner ${
+                          item.status === "downloading"
+                            ? "border-red-300 bg-red-950/15"
+                            : "border-[#CBD5E1] bg-slate-100"
+                        }`}
+                      >
                         <div
                           className={`h-full transition-all duration-200 ${
                             item.status === "completed"
@@ -230,7 +242,9 @@ export const DownloadTable: React.FC<DownloadTableProps> = ({
                                 ? "bg-gradient-to-b from-amber-300 to-amber-500"
                                 : item.status === "error"
                                   ? "bg-gradient-to-b from-rose-400 to-rose-600"
-                                  : "royal-progress-fill"
+                                  : item.status === "downloading"
+                                    ? "crimson-gold-progress"
+                                    : "royal-progress-fill"
                           }`}
                           style={{ width: `${Math.max(0, Math.min(100, item.progress))}%` }}
                         />
@@ -243,7 +257,11 @@ export const DownloadTable: React.FC<DownloadTableProps> = ({
                     </td>
 
                     {/* Transfer Rate */}
-                    <td className="border-r border-[#CBD5E1]/60 px-3 py-2 text-right font-mono text-[11px] font-medium text-[#1E40AF]">
+                    <td
+                      className={`border-r border-[#CBD5E1]/60 px-3 py-2 text-right font-mono text-[11px] font-semibold ${
+                        item.status === "downloading" ? "text-red-700" : "text-[#1E40AF]"
+                      }`}
+                    >
                       {item.status === "downloading" ? formatSpeed(item.speedKBps) : "—"}
                     </td>
 

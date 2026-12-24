@@ -120,7 +120,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
       const clean: AppSettings = {
         ...draft,
         defaultDownloadDir: draft.defaultDownloadDir.trim() || settings.defaultDownloadDir,
-        maxConcurrent: Math.max(1, Math.min(8, Number(draft.maxConcurrent) || 3)),
+        maxConcurrent: Math.max(1, Math.min(16, Number(draft.maxConcurrent) || 16)),
         bridgePort: Math.max(1024, Math.min(65535, Number(draft.bridgePort) || 17890)),
       };
       await onSave(clean);
@@ -226,14 +226,14 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                 <div>
                   <p className="font-semibold text-slate-800">Max Concurrent Downloads</p>
                   <p className="text-[11px] text-slate-500">
-                    Number of simultaneous active transfers (1–8, default 3)
+                    Number of simultaneous full-speed transfers (1–16, default 16)
                   </p>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <input
                     type="range"
                     min={1}
-                    max={8}
+                    max={16}
                     value={draft.maxConcurrent}
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, maxConcurrent: Number(e.target.value) }))
@@ -245,6 +245,28 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                   </span>
                 </div>
               </div>
+
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 hover:bg-slate-50">
+                <div>
+                  <p className="font-semibold text-slate-800">
+                    Ask where to save before starting each download
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Prompt for the destination folder on every download (uncheck to save automatically to your default folder)
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={draft.askSaveLocation}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      askSaveLocation: e.target.checked,
+                    }))
+                  }
+                  className="h-4 w-4 accent-[#2563EB]"
+                />
+              </label>
 
               <label className="flex cursor-pointer items-center justify-between rounded-lg border border-[#CBD5E1] bg-white px-3.5 py-2.5 hover:bg-slate-50">
                 <div>
@@ -568,7 +590,7 @@ export const OptionsModal: React.FC<OptionsModalProps> = ({
                     <p className="mt-0.5 text-[11px] text-slate-600">
                       Current version:{" "}
                       <strong className="font-mono text-slate-900">
-                        v{updateStatus?.currentVersion || "0.1.41226"}
+                        v{updateStatus?.currentVersion || "0.1.61226"}
                       </strong>
                       {updateStatus?.message ? ` · ${updateStatus.message}` : ""}
                     </p>

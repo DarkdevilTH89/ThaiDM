@@ -303,9 +303,11 @@ async fn handle_add(
 
     let current_settings = state.settings.get();
     let is_media = payload.is_media.unwrap_or_else(|| is_media_site_url(&trimmed_url));
-    let auto_start = payload
+    let requested_auto_start = payload
         .auto_start
         .unwrap_or(current_settings.auto_start_bridge_downloads);
+    // If "Ask where to save" is enabled, always show the save prompt instead of silently auto-starting
+    let auto_start = requested_auto_start && !current_settings.ask_save_location;
 
     // Bring main ไทยDM window to the foreground (recreating WebView if unloaded in Low-RAM tray mode)
     let was_unloaded = crate::show_main_window(&state.app);

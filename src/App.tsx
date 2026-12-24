@@ -536,6 +536,17 @@ export const App: React.FC = () => {
           initialOutputFormat={addModal.initialOutputFormat}
           initialAudioQuality={addModal.initialAudioQuality}
           initialEmbedSubtitles={addModal.initialEmbedSubtitles}
+          askSaveLocation={settings.askSaveLocation}
+          onRememberSaveDir={async (chosenDir) => {
+            const saved = await saveSettings({
+              ...settings,
+              defaultDownloadDir: chosenDir,
+              askSaveLocation: false,
+              autoStartBridgeDownloads: true,
+            });
+            setSettings(saved);
+            showToast("Future downloads will save automatically to this folder.");
+          }}
           onClose={() => setAddModal(null)}
           onSubmit={handleAddDownload}
         />

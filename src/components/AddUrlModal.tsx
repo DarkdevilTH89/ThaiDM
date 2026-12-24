@@ -28,6 +28,8 @@ interface AddUrlModalProps {
   initialOutputFormat?: string;
   initialAudioQuality?: string;
   initialEmbedSubtitles?: boolean;
+  askSaveLocation?: boolean;
+  onRememberSaveDir?: (dir: string) => Promise<void>;
   onClose: () => void;
   onSubmit: (payload: {
     url: string;
@@ -166,12 +168,15 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
   initialOutputFormat,
   initialAudioQuality,
   initialEmbedSubtitles,
+  askSaveLocation = true,
+  onRememberSaveDir,
   onClose,
   onSubmit,
 }) => {
   const [url, setUrl] = useState(initialUrl);
   const [customFileName, setCustomFileName] = useState(initialFileName);
   const [saveDir, setSaveDir] = useState(defaultSaveDir);
+  const [rememberSaveLocation, setRememberSaveLocation] = useState(false);
   const [category, setCategory] = useState<DownloadCategory>(() => {
     if (initialAudioOnly) return "music";
     if (mode === "video") return "video";
@@ -317,10 +322,14 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
           : selectedFormat?.id === "audio-mp3"
             ? "192K"
             : initialAudioQuality;
+      const finalDir = saveDir.trim() || defaultSaveDir;
+      if (rememberSaveLocation && onRememberSaveDir) {
+        await onRememberSaveDir(finalDir);
+      }
       await onSubmit({
         url: trimmed,
         fileName: finalName,
-        saveDir: saveDir.trim() || defaultSaveDir,
+        saveDir: finalDir,
         category,
         startNow,
         isMedia,
@@ -567,6 +576,17 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
                 <span>Browse…</span>
               </button>
             </div>
+            {askSaveLocation && (
+              <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-md border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-medium text-amber-950">
+                <input
+                  type="checkbox"
+                  checked={rememberSaveLocation}
+                  onChange={(e) => setRememberSaveLocation(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-red-600"
+                />
+                <span>Save automatically to this folder for future downloads (don&apos;t ask again)</span>
+              </label>
+            )}
           </div>
 
           {error && (

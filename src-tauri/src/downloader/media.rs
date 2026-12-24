@@ -302,6 +302,8 @@ pub async fn run_media_download(
             );
         }
     }
+
+    manager.pump_queue(&app);
 }
 
 enum MediaOutcome {
@@ -360,6 +362,10 @@ async fn execute_yt_dlp_transfer(
         "--no-warnings".to_string(),
         "--no-playlist".to_string(),
         "--continue".to_string(),
+        "--concurrent-fragments".to_string(),
+        "16".to_string(),
+        "--http-chunk-size".to_string(),
+        "10M".to_string(),
         "--progress-template".to_string(),
         "download:THAIDM_PROG|%(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s".to_string(),
     ];
