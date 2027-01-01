@@ -153,7 +153,7 @@ export async function getUpdateStatus(): Promise<AppUpdateStatus> {
   if (!isTauriRuntime()) {
     return {
       phase: "idle",
-      currentVersion: "0.12.61226",
+      currentVersion: "0.13.0",
       progress: 0,
     };
   }
@@ -260,6 +260,16 @@ export async function openFolder(path: string): Promise<void> {
 export async function pickDownloadFolder(): Promise<string | null> {
   if (!isTauriRuntime()) return null;
   return invoke<string | null>("pick_download_folder");
+}
+
+export async function pickTorrentFile(): Promise<string | null> {
+  if (!isTauriRuntime()) return null;
+  return invoke<string | null>("pick_torrent_file");
+}
+
+export async function deleteCompletedDownloads(): Promise<number> {
+  if (!isTauriRuntime()) return 0;
+  return invoke<number>("delete_completed_downloads");
 }
 
 export async function subscribeDownloadEvents(handlers: {

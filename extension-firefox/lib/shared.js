@@ -21,8 +21,8 @@
       "7z", "ace", "arj", "bz2", "gz", "gzip", "lzh", "rar", "sea", "sit", "sitx", "tar", "z", "zip",
       // Programs & Disk Images
       "apk", "appimage", "bin", "deb", "dmg", "exe", "img", "iso", "msi", "msu", "pkg", "rpm",
-      // Documents & Images
-      "pdf", "plj", "pps", "ppt", "pptx", "tif", "tiff", "jpg", "jpeg", "png", "gif", "bmp",
+      // Documents, Torrents & Images
+      "pdf", "plj", "pps", "ppt", "pptx", "tif", "tiff", "jpg", "jpeg", "png", "gif", "bmp", "torrent",
     ],
     minSizeKB: 0, // files matching an extension must be at least this big
     largeFileMB: 5, // any other attachment/binary at least this big is captured

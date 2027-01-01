@@ -1,6 +1,7 @@
 pub mod http;
 pub mod manager;
 pub mod media;
+pub mod torrent;
 
 use chrono::Local;
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,7 @@ pub enum DownloadCategory {
     Documents,
     Programs,
     Compressed,
+    Torrents,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -199,7 +201,23 @@ pub fn sanitize_filename(name: &str) -> String {
 }
 
 pub fn infer_filename_from_url(raw_url: &str, audio_only: bool) -> String {
-    if let Ok(parsed) = url::Url::parse(raw_url) {
+    let trimmed = raw_url.trim();
+    if trimmed.to_lowercase().starts_with("magnet:?") {
+        if let Ok(parsed) = url::Url::parse(trimmed) {
+            for (k, v) in parsed.query_pairs() {
+                if k == "dn" && !v.trim().is_empty() {
+                    return sanitize_filename(v.trim());
+                }
+            }
+        }
+        return "Torrent_Download".to_string();
+    }
+    if let Some(local_name) = Path::new(trimmed).file_name().and_then(|n| n.to_str()) {
+        if local_name.to_lowercase().ends_with(".torrent") {
+            return sanitize_filename(local_name);
+        }
+    }
+    if let Ok(parsed) = url::Url::parse(trimmed) {
         if let Some(mut segments) = parsed.path_segments() {
             if let Some(last) = segments.next_back().filter(|s| !s.is_empty()) {
                 let lower_last = last.to_lowercase();

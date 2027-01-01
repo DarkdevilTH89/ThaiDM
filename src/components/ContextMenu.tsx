@@ -64,7 +64,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     <div
       ref={menuRef}
       style={{ left: `${Math.max(8, clampedX)}px`, top: `${Math.max(8, clampedY)}px` }}
-      className="fixed z-50 w-48 overflow-hidden rounded-lg border border-[#CBD5E1] bg-white py-1 text-xs shadow-xl"
+      className="fixed z-50 w-48 overflow-hidden rounded-lg border border-amber-500/40 bg-[#1f080c] py-1 text-xs text-amber-100 shadow-2xl"
       role="menu"
     >
       <button
@@ -73,9 +73,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           onOpenFile(item);
           onClose();
         }}
-        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-slate-700 hover:bg-[#1E40AF] hover:text-white"
+        className="neon-icon-btn flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-amber-100 hover:bg-red-700 hover:text-amber-200"
       >
-        <ExternalLink className="h-3.5 w-3.5" />
+        <ExternalLink className="h-3.5 w-3.5 text-amber-300" />
         <span>Open</span>
       </button>
 
@@ -85,13 +85,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           onOpenFolder(item);
           onClose();
         }}
-        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-slate-700 hover:bg-[#1E40AF] hover:text-white"
+        className="neon-icon-btn flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-amber-100 hover:bg-red-700 hover:text-amber-200"
       >
-        <FolderOpen className="h-3.5 w-3.5" />
+        <FolderOpen className="h-3.5 w-3.5 text-amber-300" />
         <span>Open Folder</span>
       </button>
 
-      <div className="my-1 border-t border-[#CBD5E1]" />
+      <div className="my-1 border-t border-amber-500/20" />
 
       <button
         type="button"
@@ -100,9 +100,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           onTogglePauseResume(item);
           onClose();
         }}
-        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-slate-700 hover:bg-[#1E40AF] hover:text-white disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-700"
+        className="neon-icon-btn flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-amber-100 hover:bg-red-700 hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
       >
-        {isDownloading ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+        {isDownloading ? (
+          <Pause className="h-3.5 w-3.5 text-amber-300" />
+        ) : (
+          <Play className="h-3.5 w-3.5 text-amber-300" />
+        )}
         <span>{isDownloading ? "Pause" : "Resume"}</span>
       </button>
 
@@ -112,13 +116,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           onCopyUrl(item);
           onClose();
         }}
-        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-slate-700 hover:bg-[#1E40AF] hover:text-white"
+        className="neon-icon-btn flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-amber-100 hover:bg-red-700 hover:text-amber-200"
       >
-        <Copy className="h-3.5 w-3.5" />
+        <Copy className="h-3.5 w-3.5 text-amber-300" />
         <span>Copy URL</span>
       </button>
 
-      <div className="my-1 border-t border-[#CBD5E1]" />
+      <div className="my-1 border-t border-amber-500/20" />
 
       <button
         type="button"
@@ -126,7 +130,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           onDelete();
           onClose();
         }}
-        className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-rose-700 hover:bg-rose-600 hover:text-white"
+        className="neon-icon-btn flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-rose-300 hover:bg-rose-700 hover:text-white"
       >
         <Trash2 className="h-3.5 w-3.5" />
         <span>Delete{selectedCount > 1 ? ` (${selectedCount})` : ""}</span>

@@ -513,12 +513,25 @@
     return f.audioOnly ? "AUDIO" : "VIDEO";
   }
 
+  function formatBytesShort(bytes) {
+    if (!bytes || bytes <= 0) return "";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let idx = 0;
+    let val = bytes;
+    while (val >= 1024 && idx < units.length - 1) {
+      val /= 1024;
+      idx++;
+    }
+    return `${val.toFixed(idx >= 2 ? 2 : 1)} ${units[idx]}`;
+  }
+
   function getActiveFormatsList() {
     if (probedData?.formats?.length) {
       const mapped = probedData.formats.map((f) => ({
         id: f.id,
         tag: formatTagFromOption(f),
         label: f.label,
+        sizeText: formatBytesShort(f.filesizeApprox),
         formatSelector: f.formatSelector,
         outputFormat: f.ext,
         audioOnly: Boolean(f.audioOnly),
@@ -529,6 +542,7 @@
         id: "direct-original",
         tag: "ORIG",
         label: "Original Stream / Direct File",
+        sizeText: "",
         formatSelector: null,
         outputFormat: null,
         audioOnly: false,
@@ -727,13 +741,14 @@
       uiRefs.probeSummary.style.display = "none";
     }
 
-    // Build clickable 1-click format list
+    // Build clickable 1-click format list with file sizes
     uiRefs.formatList.innerHTML = formats
       .map(
         (f, idx) => `
           <button class="fmt-item ${f.audioOnly ? "is-audio" : ""}" type="button" data-idx="${idx}" title="Click to start downloading ${escapeHtml(f.label)}">
             <span class="fmt-tag">${escapeHtml(f.tag)}</span>
             <span class="fmt-label">${escapeHtml(f.label)}</span>
+            ${f.sizeText ? `<span class="fmt-size">${escapeHtml(f.sizeText)}</span>` : ""}
             <span class="fmt-dl" aria-hidden="true">↓</span>
           </button>
         `
@@ -987,6 +1002,13 @@
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+        }
+        .fmt-size {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 10.5px;
+          font-weight: 700;
+          color: #b45309;
+          flex-shrink: 0;
         }
         .fmt-dl {
           font-size: 13px;

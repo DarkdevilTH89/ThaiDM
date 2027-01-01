@@ -24,8 +24,8 @@ const INTERCEPT_EXTENSIONS = [
   ".7z", ".ace", ".arj", ".bz2", ".gz", ".gzip", ".lzh", ".rar", ".sea", ".sit", ".sitx", ".tar", ".z", ".zip",
   // Programs & Disk Images
   ".apk", ".appimage", ".bin", ".deb", ".dmg", ".exe", ".img", ".iso", ".msi", ".msu", ".pkg", ".rpm",
-  // Documents & Images
-  ".pdf", ".plj", ".pps", ".ppt", ".pptx", ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".gif", ".bmp",
+  // Documents, Torrents & Images
+  ".pdf", ".plj", ".pps", ".ppt", ".pptx", ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".torrent",
 ];
 
 const MEDIA_HOSTS = [

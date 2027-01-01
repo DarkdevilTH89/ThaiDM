@@ -1,5 +1,6 @@
 use crate::downloader::http::run_http_download;
 use crate::downloader::media::run_media_download;
+use crate::downloader::torrent::{is_torrent_source, run_torrent_download};
 use crate::downloader::{
     infer_filename_from_url, is_media_site_url, now_timestamp, sanitize_filename,
     AddDownloadRequest, DownloadItem, DownloadStatus, DownloadStatusEvent, EVENT_DOWNLOAD_STATUS,
@@ -78,9 +79,11 @@ impl DownloadManager {
         }
 
         let audio_only = req.audio_only.unwrap_or(false);
-        let is_media = req.is_media.unwrap_or(false)
-            || is_media_site_url(&trimmed_url)
-            || req.format_selector.is_some();
+        let is_torrent = is_torrent_source(&trimmed_url);
+        let is_media = !is_torrent
+            && (req.is_media.unwrap_or(false)
+                || is_media_site_url(&trimmed_url)
+                || req.format_selector.is_some());
 
         let mut file_name = req
             .file_name
@@ -131,7 +134,9 @@ impl DownloadManager {
             speed_kbps: 0.0,
             last_try_date: now_timestamp(),
             source_label: req.source_label.or_else(|| {
-                Some(if is_media {
+                Some(if is_torrent {
+                    "BitTorrent".to_string()
+                } else if is_media {
                     "Media Grabber".to_string()
                 } else {
                     "Direct HTTPS".to_string()
@@ -378,6 +383,17 @@ impl DownloadManager {
         Ok(())
     }
 
+    pub fn delete_completed_downloads(&self) -> Result<usize, String> {
+        let mut guard = self.items.lock().map_err(|_| "Queue lock poisoned")?;
+        let before = guard.len();
+        guard.retain(|d| d.status != DownloadStatus::Completed);
+        let removed = before.saturating_sub(guard.len());
+        if removed > 0 {
+            self.persist_snapshot(&guard);
+        }
+        Ok(removed)
+    }
+
     pub fn delete_download(&self, id: &str) -> Result<(), String> {
         if let Some(token) = self
             .active_tokens
@@ -477,7 +493,9 @@ impl DownloadManager {
         let app_clone = app.clone();
         let manager_clone = Arc::clone(self);
         tauri::async_runtime::spawn(async move {
-            if item.is_media {
+            if is_torrent_source(&item.url) {
+                run_torrent_download(app_clone, manager_clone, item, token).await;
+            } else if item.is_media {
                 run_media_download(app_clone, manager_clone, item, token).await;
             } else {
                 run_http_download(app_clone, manager_clone, item, token).await;

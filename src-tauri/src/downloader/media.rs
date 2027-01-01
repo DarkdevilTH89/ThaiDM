@@ -52,6 +52,34 @@ fn apply_request_headers(
     }
 }
 
+fn estimate_stream_bytes(fmt: &Value, duration_secs: Option<u64>) -> Option<u64> {
+    if let Some(exact) = fmt.get("filesize").and_then(|v| v.as_u64()).filter(|&n| n > 0) {
+        return Some(exact);
+    }
+    if let Some(approx) = fmt
+        .get("filesize_approx")
+        .and_then(|v| v.as_u64())
+        .filter(|&n| n > 0)
+    {
+        return Some(approx);
+    }
+    let dur = duration_secs.filter(|&d| d > 0)?;
+    let tbr_kbps = fmt
+        .get("tbr")
+        .or_else(|| fmt.get("vbr"))
+        .or_else(|| fmt.get("abr"))
+        .and_then(|v| v.as_f64())
+        .filter(|&b| b > 0.0)?;
+    Some(((tbr_kbps * 1000.0 / 8.0) * dur as f64) as u64)
+}
+
+fn format_fps_suffix(fps: Option<u64>) -> String {
+    match fps {
+        Some(f) if f >= 50 => format!(" {f}fps"),
+        _ => String::new(),
+    }
+}
+
 /// Probe any video, audio, HLS/DASH stream, or streaming platform URL via `yt-dlp --dump-single-json`.
 pub async fn probe_media(
     app: &AppHandle,
@@ -112,19 +140,97 @@ pub async fn probe_media(
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
 
-    // Collect available video resolutions from yt-dlp `formats` (capped at 4K 2160p max)
+    // Collect available video resolutions, fps, and file sizes from yt-dlp `formats` (capped at 4K 2160p max)
     let mut heights: BTreeSet<u64> = BTreeSet::new();
+    let mut best_audio_bytes: Option<u64> = None;
+    let mut best_m4a_bytes: Option<u64> = None;
+    let mut best_opus_bytes: Option<u64> = None;
+    let mut best_video_by_height: std::collections::HashMap<u64, (u64, Option<u64>)> =
+        std::collections::HashMap::new();
+    let mut best_webm_4k_bytes: Option<u64> = None;
+
     if let Some(arr) = json.get("formats").and_then(|v| v.as_array()) {
         for fmt in arr {
+            let vcodec = fmt.get("vcodec").and_then(|v| v.as_str()).unwrap_or("none");
+            let acodec = fmt.get("acodec").and_then(|v| v.as_str()).unwrap_or("none");
+            let ext = fmt.get("ext").and_then(|v| v.as_str()).unwrap_or("");
+            let est = estimate_stream_bytes(fmt, duration_seconds);
+
+            if vcodec == "none" && acodec != "none" {
+                if let Some(sz) = est {
+                    best_audio_bytes = Some(best_audio_bytes.map_or(sz, |cur| cur.max(sz)));
+                    if ext == "m4a" {
+                        best_m4a_bytes = Some(best_m4a_bytes.map_or(sz, |cur| cur.max(sz)));
+                    }
+                    if ext == "webm" || ext == "opus" {
+                        best_opus_bytes = Some(best_opus_bytes.map_or(sz, |cur| cur.max(sz)));
+                    }
+                }
+                continue;
+            }
+
             if let Some(h) = fmt.get("height").and_then(|v| v.as_u64()) {
-                if (240..=2160).contains(&h) {
+                if (144..=2160).contains(&h) {
                     heights.insert(h);
+                    let fps = fmt
+                        .get("fps")
+                        .and_then(|v| v.as_f64())
+                        .map(|f| f.round() as u64);
+                    // If stream already includes audio, keep as-is; otherwise add best audio size
+                    let combined_est = match (est, acodec != "none") {
+                        (Some(v_sz), true) => Some(v_sz),
+                        (Some(v_sz), false) => Some(v_sz + best_audio_bytes.unwrap_or(0)),
+                        (None, _) => None,
+                    };
+                    let entry = best_video_by_height.entry(h).or_insert((0, None));
+                    if let Some(f) = fps {
+                        entry.0 = entry.0.max(f);
+                    }
+                    if let Some(sz) = combined_est {
+                        let prefer_mp4 = ext == "mp4";
+                        if entry.1.is_none() || (prefer_mp4 && sz > 0) || sz > entry.1.unwrap_or(0) {
+                            entry.1 = Some(sz);
+                        }
+                    }
+                    if ext == "webm" {
+                        if let Some(sz) = combined_est {
+                            best_webm_4k_bytes =
+                                Some(best_webm_4k_bytes.map_or(sz, |cur| cur.max(sz)));
+                        }
+                    }
+                }
+            }
+        }
+        // Second pass for video-only streams encountered before audio streams in `formats`
+        if let Some(audio_sz) = best_audio_bytes {
+            for fmt in arr {
+                let acodec = fmt.get("acodec").and_then(|v| v.as_str()).unwrap_or("none");
+                if acodec != "none" {
+                    continue;
+                }
+                if let Some(h) = fmt.get("height").and_then(|v| v.as_u64()) {
+                    if (144..=2160).contains(&h) {
+                        if let Some(v_sz) = estimate_stream_bytes(fmt, duration_seconds) {
+                            let combined = v_sz + audio_sz;
+                            if let Some(entry) = best_video_by_height.get_mut(&h) {
+                                if combined > entry.1.unwrap_or(0) {
+                                    entry.1 = Some(combined);
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
-    let approx = json.get("filesize_approx").and_then(|v| v.as_u64());
+    let max_video_bytes = heights
+        .iter()
+        .rev()
+        .find_map(|h| best_video_by_height.get(h).and_then(|e| e.1))
+        .or_else(|| json.get("filesize").and_then(|v| v.as_u64()))
+        .or_else(|| json.get("filesize_approx").and_then(|v| v.as_u64()));
+
     let mut options: Vec<MediaFormatOption> = vec![
         MediaFormatOption {
             id: "best-mp4".to_string(),
@@ -134,7 +240,7 @@ pub async fn probe_media(
                     .to_string(),
             ext: "mp4".to_string(),
             audio_only: false,
-            filesize_approx: approx,
+            filesize_approx: max_video_bytes,
         },
         MediaFormatOption {
             id: "best-mkv".to_string(),
@@ -142,7 +248,7 @@ pub async fn probe_media(
             format_selector: "bestvideo[height<=2160]+bestaudio/best[height<=2160]/best".to_string(),
             ext: "mkv".to_string(),
             audio_only: false,
-            filesize_approx: approx,
+            filesize_approx: max_video_bytes,
         },
         MediaFormatOption {
             id: "best-webm".to_string(),
@@ -151,34 +257,44 @@ pub async fn probe_media(
                 .to_string(),
             ext: "webm".to_string(),
             audio_only: false,
-            filesize_approx: None,
+            filesize_approx: best_webm_4k_bytes.or(max_video_bytes),
         },
     ];
 
-    for target_h in [2160_u64, 1440, 1080, 720, 480, 360] {
+    for target_h in [2160_u64, 1440, 1080, 720, 480, 360, 240, 144] {
+        let info = best_video_by_height.get(&target_h);
         if heights.contains(&target_h)
-            || (heights.is_empty() && matches!(target_h, 1080 | 720 | 480))
+            || (heights.is_empty() && matches!(target_h, 1080 | 720 | 480 | 360))
         {
+            let fps_suffix = format_fps_suffix(info.map(|e| e.0).filter(|&f| f > 0));
             let tag = match target_h {
-                2160 => "4K 2160p (MP4)",
-                1440 => "2K 1440p (MP4)",
-                1080 => "Full HD 1080p (MP4)",
-                720 => "HD 720p (MP4)",
-                480 => "SD 480p (MP4)",
-                _ => "Low 360p (MP4)",
+                2160 => format!("2160p{fps_suffix} 4K (MP4)"),
+                1440 => format!("1440p{fps_suffix} 2K (MP4)"),
+                1080 => format!("1080p{fps_suffix} Full HD (MP4)"),
+                720 => format!("720p{fps_suffix} HD (MP4)"),
+                480 => format!("480p{fps_suffix} SD (MP4)"),
+                360 => format!("360p{fps_suffix} (MP4)"),
+                240 => format!("240p{fps_suffix} (MP4)"),
+                _ => format!("144p{fps_suffix} (MP4)"),
             };
             options.push(MediaFormatOption {
                 id: format!("mp4-{target_h}p"),
-                label: tag.to_string(),
+                label: tag,
                 format_selector: format!(
                     "bestvideo[height<={target_h}][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<={target_h}]+bestaudio/best[height<={target_h}]/best"
                 ),
                 ext: "mp4".to_string(),
                 audio_only: false,
-                filesize_approx: None,
+                filesize_approx: info.and_then(|e| e.1),
             });
         }
     }
+
+    let dur_bitrate_bytes = |kbps: u64| -> Option<u64> {
+        duration_seconds
+            .filter(|&d| d > 0)
+            .map(|d| (kbps * 1000 / 8) * d)
+    };
 
     options.extend([
         MediaFormatOption {
@@ -187,7 +303,7 @@ pub async fn probe_media(
             format_selector: "bestaudio/best".to_string(),
             ext: "mp3".to_string(),
             audio_only: true,
-            filesize_approx: None,
+            filesize_approx: dur_bitrate_bytes(320).or(best_audio_bytes),
         },
         MediaFormatOption {
             id: "audio-mp3".to_string(),
@@ -195,7 +311,7 @@ pub async fn probe_media(
             format_selector: "bestaudio/best".to_string(),
             ext: "mp3".to_string(),
             audio_only: true,
-            filesize_approx: None,
+            filesize_approx: dur_bitrate_bytes(192).or(best_audio_bytes),
         },
         MediaFormatOption {
             id: "audio-m4a".to_string(),
@@ -203,7 +319,7 @@ pub async fn probe_media(
             format_selector: "bestaudio[ext=m4a]/bestaudio/best".to_string(),
             ext: "m4a".to_string(),
             audio_only: true,
-            filesize_approx: None,
+            filesize_approx: best_m4a_bytes.or(best_audio_bytes).or_else(|| dur_bitrate_bytes(128)),
         },
         MediaFormatOption {
             id: "audio-flac".to_string(),
@@ -211,7 +327,7 @@ pub async fn probe_media(
             format_selector: "bestaudio/best".to_string(),
             ext: "flac".to_string(),
             audio_only: true,
-            filesize_approx: None,
+            filesize_approx: dur_bitrate_bytes(900).or(best_audio_bytes),
         },
         MediaFormatOption {
             id: "audio-wav".to_string(),
@@ -219,7 +335,7 @@ pub async fn probe_media(
             format_selector: "bestaudio/best".to_string(),
             ext: "wav".to_string(),
             audio_only: true,
-            filesize_approx: None,
+            filesize_approx: dur_bitrate_bytes(1411).or(best_audio_bytes),
         },
         MediaFormatOption {
             id: "audio-opus".to_string(),
@@ -227,7 +343,7 @@ pub async fn probe_media(
             format_selector: "bestaudio/best".to_string(),
             ext: "opus".to_string(),
             audio_only: true,
-            filesize_approx: None,
+            filesize_approx: best_opus_bytes.or(best_audio_bytes).or_else(|| dur_bitrate_bytes(160)),
         },
     ]);
 

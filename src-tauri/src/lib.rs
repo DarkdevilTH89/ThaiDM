@@ -213,6 +213,11 @@ fn delete_download(manager: State<'_, Arc<DownloadManager>>, id: String) -> Resu
 }
 
 #[tauri::command]
+fn delete_completed_downloads(manager: State<'_, Arc<DownloadManager>>) -> Result<usize, String> {
+    manager.delete_completed_downloads()
+}
+
+#[tauri::command]
 fn open_file(app: AppHandle, path: String) -> Result<(), String> {
     app.opener()
         .open_path(path, None::<&str>)
@@ -241,6 +246,28 @@ async fn pick_download_folder(app: AppHandle) -> Result<Option<String>, String> 
             let path_buf = file_path
                 .into_path()
                 .map_err(|e| format!("Invalid folder path: {e}"))?;
+            Ok(Some(path_buf.to_string_lossy().to_string()))
+        }
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+async fn pick_torrent_file(app: AppHandle) -> Result<Option<String>, String> {
+    let picked = tokio::task::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter("BitTorrent Files", &["torrent"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|e| format!("Torrent file dialog task failed: {e}"))?;
+
+    match picked {
+        Some(file_path) => {
+            let path_buf = file_path
+                .into_path()
+                .map_err(|e| format!("Invalid torrent file path: {e}"))?;
             Ok(Some(path_buf.to_string_lossy().to_string()))
         }
         None => Ok(None),
@@ -444,9 +471,11 @@ pub fn run() {
             resume_download,
             stop_all_downloads,
             delete_download,
+            delete_completed_downloads,
             open_file,
             open_folder,
             pick_download_folder,
+            pick_torrent_file,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ไทยDM application");

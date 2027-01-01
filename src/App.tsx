@@ -3,6 +3,7 @@ import {
   DEFAULT_APP_SETTINGS,
   addDownload,
   checkSidecars,
+  deleteCompletedDownloads,
   deleteDownload,
   getBridgeStatus,
   getSettings,
@@ -38,7 +39,7 @@ import type {
 } from "./types/download";
 
 interface AddModalState {
-  mode: "url" | "video";
+  mode: "url" | "video" | "torrent";
   initialUrl?: string;
   initialFileName?: string;
   initialSourceLabel?: string;
@@ -346,6 +347,21 @@ export const App: React.FC = () => {
     );
   };
 
+  const handleDeleteCompleted = async () => {
+    try {
+      const removed = await deleteCompletedDownloads();
+      setDownloads((prev) => prev.filter((d) => d.status !== "completed"));
+      setSelectedIds(new Set());
+      showToast(
+        removed > 0
+          ? `Removed ${removed} completed ${removed === 1 ? "item" : "items"}.`
+          : "No completed downloads to remove."
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const handleAddDownload = async (payload: {
     url: string;
     fileName: string;
@@ -401,7 +417,7 @@ export const App: React.FC = () => {
 
   return (
     <div
-      className="flex h-full flex-col bg-[#F8FAFC]"
+      className="flex h-full flex-col bg-[#120507] text-amber-50"
       onContextMenu={(e) => {
         if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
           e.preventDefault();
@@ -415,14 +431,17 @@ export const App: React.FC = () => {
         canResumeSelected={canResumeSelected}
         canStopSelected={canStopSelected}
         hasActiveDownloads={activeDownloads.length > 0}
+        hasCompletedDownloads={downloads.some((d) => d.status === "completed")}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onOpenAddUrl={() => setAddModal({ mode: "url" })}
+        onOpenAddTorrent={() => setAddModal({ mode: "torrent" })}
         onOpenGrabVideo={() => setAddModal({ mode: "video" })}
         onResumeSelected={() => handleResumeIds(selectedIds)}
         onStopSelected={() => handleStopIds(selectedIds)}
         onStopAll={handleStopAll}
         onDeleteSelected={handleDeleteSelected}
+        onDeleteCompleted={handleDeleteCompleted}
         onOpenOptions={() => setShowOptions(true)}
       />
 
@@ -573,7 +592,7 @@ export const App: React.FC = () => {
       )}
 
       {toast && (
-        <div className="fixed bottom-10 right-4 z-50 rounded-lg border border-blue-300 bg-[#1E40AF] px-3.5 py-2 text-xs font-medium text-white shadow-lg">
+        <div className="fixed bottom-10 right-4 z-50 rounded-lg border border-amber-400/60 bg-gradient-to-r from-red-800 to-red-700 px-3.5 py-2 text-xs font-medium text-amber-100 shadow-lg">
           {toast}
         </div>
       )}

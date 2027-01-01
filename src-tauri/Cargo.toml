@@ -1,6 +1,6 @@
 [package]
 name = "thaidm"
-version = "0.12.61226"
+version = "0.13.0"
 description = "ไทยDM (ThaiDM) — Classic IDM-inspired Download Manager"
 authors = ["ThaiDM Team"]
 edition = "2021"
@@ -30,6 +30,7 @@ dirs = "5"
 url = "2"
 axum = "0.8"
 tower-http = { version = "0.6", features = ["cors"] }
+librqbit = "9.1"
 
 [profile.release]
 lto = "thin"

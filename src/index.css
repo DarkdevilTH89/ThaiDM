@@ -8,49 +8,106 @@
   #root {
     height: 100%;
     overflow: hidden;
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: #120507;
+    color: #fef2f2;
     font-family: "Segoe UI", "Inter", "Noto Sans Thai", system-ui, -apple-system, sans-serif;
   }
 }
 
-/* Classic Glossy Royal Blue desktop chrome */
+/* Red & Gold Festive Neon Theme */
 .royal-gloss-bar {
-  background: linear-gradient(180deg, #2b63f1 0%, #2563eb 48%, #1d4ed8 52%, #1e40af 100%);
+  background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 48%, #5c0f14 52%, #450a0a 100%);
+  border-bottom: 1px solid rgba(251, 191, 36, 0.35);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.25);
+    inset 0 1px 0 rgba(254, 240, 138, 0.28),
+    0 2px 12px rgba(0, 0, 0, 0.5);
 }
 
 .royal-gloss-btn {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.04) 50%, rgba(15, 23, 42, 0.08) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(127, 29, 29, 0.35) 55%, rgba(69, 10, 10, 0.6) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.2);
 }
 
 .royal-gloss-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.1) 50%, rgba(30, 64, 175, 0.2) 100%);
-  border-color: rgba(255, 255, 255, 0.45);
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.55) 0%, rgba(153, 27, 27, 0.75) 100%);
+  border-color: rgba(253, 224, 71, 0.75);
+  box-shadow:
+    0 0 12px rgba(251, 191, 36, 0.35),
+    inset 0 1px 0 rgba(254, 249, 195, 0.35);
 }
 
 .royal-gloss-btn:active:not(:disabled) {
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.18) 0%, rgba(30, 64, 175, 0.25) 100%);
-  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.35);
+  background: linear-gradient(180deg, rgba(69, 10, 10, 0.85) 0%, rgba(127, 29, 29, 0.85) 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.5);
 }
 
 .royal-gloss-active {
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 55%, #1e40af 100%);
+  background: linear-gradient(180deg, #dc2626 0%, #b91c1c 55%, #7f1d1d 100%);
+  border: 1px solid rgba(251, 191, 36, 0.55);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 1px 2px rgba(30, 64, 175, 0.25);
+    inset 0 1px 0 rgba(254, 240, 138, 0.35),
+    0 0 10px rgba(220, 38, 38, 0.35);
 }
 
 .royal-progress-fill {
-  background: linear-gradient(180deg, #60a5fa 0%, #2563eb 45%, #1e40af 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 48%, #991b1b 100%);
+  box-shadow: inset 0 1px 0 rgba(254, 240, 138, 0.45);
 }
 
-/* New Year Festive Crimson Red with Golden Particle Effects for Active Downloads */
+/* Neon Icon + Golden Particle Hover Effects */
+@keyframes neonParticleBurst {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.7);
+    background-position: 10% 80%, 50% 90%, 85% 75%, 30% 60%, 70% 85%;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1.15);
+    background-position: 15% 15%, 48% 10%, 82% 20%, 28% 5%, 72% 15%;
+  }
+}
+
+.neon-icon-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.neon-icon-btn svg {
+  filter: drop-shadow(0 0 5px currentColor);
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.neon-icon-btn:hover:not(:disabled) svg {
+  transform: scale(1.14);
+  filter: drop-shadow(0 0 9px currentColor) drop-shadow(0 0 4px rgba(253, 224, 71, 0.85));
+}
+
+.neon-icon-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background-image:
+    radial-gradient(circle, rgba(254, 249, 195, 0.98) 1.4px, transparent 2px),
+    radial-gradient(circle, rgba(250, 204, 21, 0.95) 1.6px, transparent 2.2px),
+    radial-gradient(circle, rgba(253, 224, 71, 0.92) 1.2px, transparent 1.8px),
+    radial-gradient(circle, rgba(248, 113, 113, 0.9) 1.3px, transparent 1.9px),
+    radial-gradient(circle, rgba(254, 240, 138, 0.95) 1.2px, transparent 1.8px);
+  background-size: 16px 16px;
+  background-repeat: no-repeat;
+}
+
+.neon-icon-btn:hover:not(:disabled)::after {
+  animation: neonParticleBurst 0.85s ease-out infinite;
+}
+
+/* Red with Golden Particle Loading Effects for Active Downloads */
 @keyframes goldShimmerSlide {
   0% {
     background-position: -200% 0, 0 0;
@@ -63,14 +120,14 @@
 @keyframes goldParticleDrift {
   0% {
     background-position: 0px 0px, 24px 6px, 48px -4px;
-    opacity: 0.78;
+    opacity: 0.82;
   }
   50% {
     opacity: 1;
   }
   100% {
     background-position: 96px -8px, 120px 2px, 144px -10px;
-    opacity: 0.78;
+    opacity: 0.82;
   }
 }
 
@@ -80,18 +137,18 @@
   background-image:
     linear-gradient(
       110deg,
-      transparent 22%,
-      rgba(253, 224, 71, 0.55) 45%,
-      rgba(254, 249, 195, 0.85) 50%,
-      rgba(253, 224, 71, 0.5) 55%,
-      transparent 78%
+      transparent 20%,
+      rgba(253, 224, 71, 0.65) 45%,
+      rgba(254, 249, 195, 0.92) 50%,
+      rgba(253, 224, 71, 0.58) 55%,
+      transparent 80%
     ),
     linear-gradient(180deg, #ef4444 0%, #dc2626 46%, #b91c1c 54%, #991b1b 100%);
   background-size: 220% 100%, 100% 100%;
-  animation: goldShimmerSlide 2.1s linear infinite;
+  animation: goldShimmerSlide 1.9s linear infinite;
   box-shadow:
-    inset 0 1px 0 rgba(254, 240, 138, 0.65),
-    0 0 8px rgba(220, 38, 38, 0.45);
+    inset 0 1px 0 rgba(254, 240, 138, 0.75),
+    0 0 10px rgba(239, 68, 68, 0.6);
 }
 
 .crimson-gold-progress::after {
@@ -100,19 +157,19 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    radial-gradient(circle, rgba(254, 249, 195, 0.98) 1.2px, transparent 1.6px),
-    radial-gradient(circle, rgba(250, 204, 21, 0.95) 1.5px, transparent 2px),
-    radial-gradient(circle, rgba(253, 224, 71, 0.9) 1px, transparent 1.4px);
-  background-size: 32px 10px, 44px 12px, 28px 10px;
+    radial-gradient(circle, rgba(254, 249, 195, 1) 1.3px, transparent 1.8px),
+    radial-gradient(circle, rgba(250, 204, 21, 0.98) 1.6px, transparent 2.1px),
+    radial-gradient(circle, rgba(253, 224, 71, 0.92) 1.1px, transparent 1.5px);
+  background-size: 30px 10px, 42px 12px, 26px 10px;
   background-repeat: repeat;
-  animation: goldParticleDrift 2.6s linear infinite;
+  animation: goldParticleDrift 2.2s linear infinite;
 }
 
 .downloading-row-festive {
-  background: linear-gradient(90deg, rgba(254, 242, 242, 0.95) 0%, rgba(255, 251, 235, 0.55) 100%);
-  box-shadow: inset 3px 0 0 #dc2626;
+  background: linear-gradient(90deg, rgba(127, 29, 29, 0.55) 0%, rgba(180, 83, 9, 0.25) 100%);
+  box-shadow: inset 3px 0 0 #facc15;
 }
 
 .downloading-row-festive:hover {
-  background: linear-gradient(90deg, rgba(254, 226, 226, 0.9) 0%, rgba(254, 243, 199, 0.65) 100%);
+  background: linear-gradient(90deg, rgba(153, 27, 27, 0.7) 0%, rgba(217, 119, 6, 0.35) 100%);
 }

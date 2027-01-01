@@ -243,6 +243,7 @@
     .fmt-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; padding: 2px 5px; border-radius: 5px; background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%); color: #fef08a; font-size: 9.5px; font-weight: 800; letter-spacing: 0.02em; flex-shrink: 0; }
     .fmt-item.is-audio .fmt-tag { background: linear-gradient(180deg, #b45309 0%, #78350f 100%); color: #fef9c3; }
     .fmt-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fmt-size { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; font-weight: 700; color: #b45309; flex-shrink: 0; }
     .fmt-dl { font-size: 13px; font-weight: 800; color: #dc2626; flex-shrink: 0; }
     .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; border-top: 1px solid #e2e8f0; }
     .check-row { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #334155; cursor: pointer; }
@@ -461,12 +462,25 @@
     return f.audioOnly ? "AUDIO" : "VIDEO";
   }
 
+  function formatBytesShort(bytes) {
+    if (!bytes || bytes <= 0) return "";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let idx = 0;
+    let val = bytes;
+    while (val >= 1024 && idx < units.length - 1) {
+      val /= 1024;
+      idx++;
+    }
+    return `${val.toFixed(idx >= 2 ? 2 : 1)} ${units[idx]}`;
+  }
+
   function getActiveFormatsList() {
     if (probedData?.formats?.length) {
       const mapped = probedData.formats.map((f) => ({
         id: f.id,
         tag: formatTagFromOption(f),
         label: f.label,
+        sizeText: formatBytesShort(f.filesizeApprox),
         formatSelector: f.formatSelector,
         outputFormat: f.ext,
         audioOnly: Boolean(f.audioOnly),
@@ -477,6 +491,7 @@
         id: "direct-original",
         tag: "ORIG",
         label: "Original Stream / Direct File",
+        sizeText: "",
         formatSelector: null,
         outputFormat: null,
         audioOnly: false,
@@ -642,6 +657,12 @@
 
     uiRefs.formatList.textContent = "";
     formats.forEach((f) => {
+      const children = [
+        el("span", { class: "fmt-tag" }, [f.tag]),
+        el("span", { class: "fmt-label" }, [f.label]),
+      ];
+      if (f.sizeText) children.push(el("span", { class: "fmt-size" }, [f.sizeText]));
+      children.push(el("span", { class: "fmt-dl", "aria-hidden": "true" }, ["↓"]));
       const btn = el(
         "button",
         {
@@ -649,11 +670,7 @@
           type: "button",
           title: `Click to start downloading ${f.label}`,
         },
-        [
-          el("span", { class: "fmt-tag" }, [f.tag]),
-          el("span", { class: "fmt-label" }, [f.label]),
-          el("span", { class: "fmt-dl", "aria-hidden": "true" }, ["↓"]),
-        ]
+        children
       );
       btn.addEventListener("click", () => downloadFormat(f, true));
       uiRefs.formatList.append(btn);

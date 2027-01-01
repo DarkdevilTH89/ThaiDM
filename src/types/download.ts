@@ -3,7 +3,8 @@ export type DownloadCategory =
   | "music"
   | "documents"
   | "programs"
-  | "compressed";
+  | "compressed"
+  | "torrents";
 
 export type SidebarFilter =
   | "all"
@@ -164,6 +165,7 @@ export const CATEGORY_LABELS: Record<DownloadCategory, string> = {
   documents: "Documents",
   programs: "Programs",
   compressed: "Compressed",
+  torrents: "Torrents",
 };
 
 export function formatBytes(bytes: number): string {
@@ -256,7 +258,17 @@ export function isMediaSiteUrl(url: string): boolean {
   return MEDIA_HOSTS.some((h) => lower.includes(h));
 }
 
+export function isTorrentUrl(url: string): boolean {
+  const lower = url.trim().toLowerCase();
+  if (lower.startsWith("magnet:?")) return true;
+  const pathPart = lower.split(/[?#]/)[0] ?? lower;
+  return pathPart.endsWith(".torrent");
+}
+
 export function inferCategoryFromUrl(url: string, fileName: string): DownloadCategory {
+  if (isTorrentUrl(url) || fileName.toLowerCase().endsWith(".torrent")) {
+    return "torrents";
+  }
   const combined = `${url.split(/[?#]/)[0]} ${fileName}`.toLowerCase();
   if (
     isMediaSiteUrl(url) ||

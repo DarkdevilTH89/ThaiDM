@@ -1,5 +1,6 @@
 use crate::downloader::manager::DownloadManager;
 use crate::downloader::media::probe_media;
+use crate::downloader::torrent::is_torrent_source;
 use crate::downloader::{is_media_site_url, AddDownloadRequest, DownloadCategory, MediaProbeResult};
 use crate::settings::{SettingsStore, DEFAULT_BRIDGE_PORT};
 use axum::extract::State;
@@ -166,6 +167,13 @@ fn is_split_rar_ext(ext: &str) -> bool {
 }
 
 fn infer_category_for_bridge(url: &str, filename: Option<&str>, is_media: bool) -> DownloadCategory {
+    if is_torrent_source(url)
+        || filename
+            .map(|f| f.to_lowercase().ends_with(".torrent"))
+            .unwrap_or(false)
+    {
+        return DownloadCategory::Torrents;
+    }
     if is_media {
         return DownloadCategory::Video;
     }
@@ -290,12 +298,16 @@ async fn handle_add(
     Json(payload): Json<BridgeAddRequest>,
 ) -> (StatusCode, Json<AddResponse>) {
     let trimmed_url = payload.url.trim().to_string();
-    if !(trimmed_url.starts_with("http://") || trimmed_url.starts_with("https://")) {
+    let lower_url = trimmed_url.to_lowercase();
+    if !(lower_url.starts_with("http://")
+        || lower_url.starts_with("https://")
+        || lower_url.starts_with("magnet:?"))
+    {
         return (
             StatusCode::BAD_REQUEST,
             Json(AddResponse {
                 accepted: false,
-                message: "URL must start with http:// or https://".to_string(),
+                message: "URL must start with http://, https://, or magnet:?".to_string(),
                 auto_started: false,
             }),
         );
