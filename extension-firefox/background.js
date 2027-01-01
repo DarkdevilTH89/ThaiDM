@@ -12,7 +12,7 @@
  */
 "use strict";
 
-const { getSettings, saveSettings, bridgeBase, isHttpUrl, isMediaUrl, hostMatches, MEDIA_HOSTS } = globalThis.ThaiDM;
+const { getSettings, saveSettings, bridgeBase, isHttpUrl, isMagnetUrl, isDownloadableUrl, isMediaUrl, hostMatches, MEDIA_HOSTS } = globalThis.ThaiDM;
 
 const HEALTH_TIMEOUT_MS = 600;
 const HEALTH_CACHE_MS = 3000;
@@ -614,8 +614,8 @@ browser.menus.onClicked.addListener(async (info, tab) => {
     default:
       return;
   }
-  if (!isHttpUrl(payload?.url)) {
-    notify("This item doesn't have an http(s) address ไทยDM can download.");
+  if (!isDownloadableUrl(payload?.url)) {
+    notify("This item doesn't have an http(s) or magnet address ไทยDM can download.");
     return;
   }
   const result = await sendToBridge(payload);
@@ -705,7 +705,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
     }
     case "SEND_URL": {
       const url = message.payload?.url || sender?.tab?.url;
-      if (!isHttpUrl(url)) return Promise.resolve({ ok: false, message: "No valid http(s) URL found." });
+      if (!isDownloadableUrl(url)) return Promise.resolve({ ok: false, message: "No valid http(s) or magnet URL found." });
       return sendToBridge({
         ...message.payload,
         url,

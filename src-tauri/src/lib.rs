@@ -3,15 +3,16 @@ mod downloader;
 mod settings;
 mod updater;
 
-use bridge::{spawn_localhost_bridge, BridgeRegistry, BridgeStatus, BridgeUrlEvent};
+use bridge::{spawn_localhost_bridge, BridgeRegistry, BridgeStatus, BridgeUrlEvent, BRIDGE_HOST};
 use downloader::manager::DownloadManager;
 use downloader::media::{self, UpdateYtDlpResult};
+use downloader::torrent::is_torrent_source;
 use downloader::{
-    app_data_binary_path, default_download_dir, resolve_sidecar_binary, AddDownloadRequest,
-    DownloadItem, MediaProbeResult, SidecarStatus,
+    app_data_binary_path, default_download_dir, infer_filename_from_url, resolve_sidecar_binary,
+    AddDownloadRequest, DownloadItem, MediaProbeResult, SidecarStatus,
 };
 use serde::Serialize;
-use settings::{AppSettings, SettingsStore};
+use settings::{AppSettings, SettingsStore, DEFAULT_BRIDGE_PORT};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -377,8 +378,151 @@ fn setup_system_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+fn extract_launch_target_arg() -> Option<String> {
+    std::env::args().skip(1).find_map(|arg| {
+        let trimmed = arg.trim().trim_matches('"').to_string();
+        let lower = trimmed.to_lowercase();
+        if lower.starts_with("magnet:?") || lower.ends_with(".torrent") {
+            Some(trimmed)
+        } else {
+            None
+        }
+    })
+}
+
+fn try_forward_target_to_running_bridge(port: u16, target: &str) -> bool {
+    let url = format!("http://{BRIDGE_HOST}:{port}/add");
+    let body = serde_json::json!({
+        "url": target,
+        "is_media": false,
+    });
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    else {
+        return false;
+    };
+    rt.block_on(async move {
+        let Ok(client) = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(3))
+            .build()
+        else {
+            return false;
+        };
+        match client
+            .post(&url)
+            .header("Content-Type", "application/json")
+            .body(body.to_string())
+            .send()
+            .await
+        {
+            Ok(resp) => resp.status().is_success(),
+            Err(_) => false,
+        }
+    })
+}
+
+#[cfg(target_os = "windows")]
+fn register_windows_torrent_associations() {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let Ok(exe_path) = std::env::current_exe() else {
+        return;
+    };
+    let exe_str = exe_path.to_string_lossy().to_string();
+    let open_cmd = format!("\"{exe_str}\" \"%1\"");
+
+    std::thread::spawn(move || {
+        let run_reg = |args: &[&str]| {
+            let _ = std::process::Command::new("reg")
+                .args(args)
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+        };
+
+        // Register magnet: URI protocol handler for current user (no admin needed)
+        run_reg(&[
+            "add",
+            r"HKCU\Software\Classes\magnet",
+            "/ve",
+            "/d",
+            "URL:Magnet Protocol",
+            "/f",
+        ]);
+        run_reg(&[
+            "add",
+            r"HKCU\Software\Classes\magnet",
+            "/v",
+            "URL Protocol",
+            "/d",
+            "",
+            "/f",
+        ]);
+        run_reg(&[
+            "add",
+            r"HKCU\Software\Classes\magnet\DefaultIcon",
+            "/ve",
+            "/d",
+            &format!("{exe_str},0"),
+            "/f",
+        ]);
+        run_reg(&[
+            "add",
+            r"HKCU\Software\Classes\magnet\shell\open\command",
+            "/ve",
+            "/d",
+            &open_cmd,
+            "/f",
+        ]);
+
+        // Register .torrent file association for current user
+        run_reg(&[
+            "add",
+            r"HKCU\Software\Classes\.torrent",
+            "/ve",
+            "/d",
+            "ThaiDM.Torrent",
+            "/f",
+        ]);
+        run_reg(&[
+            "add",
+            r"HKCU\Software\Classes\ThaiDM.Torrent",
+            "/ve",
+            "/d",
+            "BitTorrent File (ไทยDM)",
+            "/f",
+        ]);
+        run_reg(&[
+            "add",
+            r"HKCU\Software\Classes\ThaiDM.Torrent\DefaultIcon",
+            "/ve",
+            "/d",
+            &format!("{exe_str},0"),
+            "/f",
+        ]);
+        run_reg(&[
+            "add",
+            r"HKCU\Software\Classes\ThaiDM.Torrent\shell\open\command",
+            "/ve",
+            "/d",
+            &open_cmd,
+            "/f",
+        ]);
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let launch_target = extract_launch_target_arg();
+    if let Some(ref target) = launch_target {
+        if try_forward_target_to_running_bridge(DEFAULT_BRIDGE_PORT, target) {
+            return;
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    register_windows_torrent_associations();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
@@ -390,7 +534,7 @@ pub fn run() {
         .manage(AppLifecycleState {
             allow_exit: AtomicBool::new(false),
         })
-        .setup(|app| {
+        .setup(move |app| {
             let app_data_dir = app
                 .path()
                 .app_data_dir()
@@ -419,13 +563,34 @@ pub fn run() {
 
             app.manage(settings_store);
             app.manage(manager);
-            app.manage(bridge_registry);
+            app.manage(Arc::clone(&bridge_registry));
             app.manage(updater_registry);
 
             let _ = setup_system_tray(app);
 
+            // Queue any magnet: link or .torrent file passed on launch
+            if let Some(target) = launch_target.clone() {
+                if is_torrent_source(&target) {
+                    let filename = infer_filename_from_url(&target, false);
+                    bridge_registry.set_pending_url(BridgeUrlEvent {
+                        url: target,
+                        filename: Some(filename),
+                        referrer: None,
+                        user_agent: None,
+                        cookies: None,
+                        is_media: false,
+                        auto_started: false,
+                        format_selector: None,
+                        audio_only: Some(false),
+                        output_format: None,
+                        audio_quality: None,
+                        embed_subtitles: Some(false),
+                    });
+                }
+            }
+
             // Only create the main WebView window immediately when NOT auto-started with `--minimized`
-            let started_minimized = std::env::args().any(|arg| arg == "--minimized");
+            let started_minimized = std::env::args().any(|arg| arg == "--minimized") && launch_target.is_none();
             if !started_minimized {
                 let _ = show_main_window(app.handle());
             }

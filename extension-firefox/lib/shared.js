@@ -56,6 +56,14 @@
     return typeof url === "string" && /^https?:\/\//i.test(url);
   }
 
+  function isMagnetUrl(url) {
+    return typeof url === "string" && url.trim().toLowerCase().startsWith("magnet:?");
+  }
+
+  function isDownloadableUrl(url) {
+    return isHttpUrl(url) || isMagnetUrl(url);
+  }
+
   function isStreamManifestUrl(url) {
     if (!isHttpUrl(url)) return false;
     const lower = url.toLowerCase();
@@ -136,6 +144,8 @@
     MEDIA_HOSTS,
     hostMatches,
     isHttpUrl,
+    isMagnetUrl,
+    isDownloadableUrl,
     isStreamManifestUrl,
     isMediaUrl,
     normalizeList,

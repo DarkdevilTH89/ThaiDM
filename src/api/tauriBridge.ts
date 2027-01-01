@@ -153,7 +153,7 @@ export async function getUpdateStatus(): Promise<AppUpdateStatus> {
   if (!isTauriRuntime()) {
     return {
       phase: "idle",
-      currentVersion: "0.13.0",
+      currentVersion: "0.13.1",
       progress: 0,
     };
   }

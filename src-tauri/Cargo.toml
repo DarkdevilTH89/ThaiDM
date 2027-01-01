@@ -1,6 +1,6 @@
 [package]
 name = "thaidm"
-version = "0.13.0"
+version = "0.13.1"
 description = "ไทยDM (ThaiDM) — Classic IDM-inspired Download Manager"
 authors = ["ThaiDM Team"]
 edition = "2021"

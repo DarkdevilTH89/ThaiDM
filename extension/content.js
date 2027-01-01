@@ -1306,6 +1306,33 @@
   window.addEventListener("resize", scheduleReposition, { passive: true });
   window.addEventListener("scroll", scheduleReposition, { passive: true });
 
+  // Intercept clicks on magnet:? links and send them directly to ไทยDM when online
+  document.addEventListener(
+    "click",
+    (e) => {
+      const anchor = e.target?.closest?.('a[href^="magnet:"], a[href^="MAGNET:"]');
+      if (!anchor) return;
+      const magnetHref = anchor.getAttribute("href");
+      if (!magnetHref) return;
+      e.preventDefault();
+      e.stopPropagation();
+      sendMessage({
+        type: "SEND_TO_THAIDM",
+        payload: {
+          url: magnetHref,
+          referrer: window.location.href,
+          is_media: false,
+        },
+      }).then((res) => {
+        if (res?.offline) {
+          // Fallback to OS handler if ไทยDM bridge is offline
+          window.location.href = magnetHref;
+        }
+      });
+    },
+    true
+  );
+
   // Instant detection when streaming players dynamically inject <video>/<audio>/<iframe>
   let mutationTimer = null;
   const observer = new MutationObserver((mutations) => {

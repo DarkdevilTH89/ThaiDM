@@ -142,6 +142,14 @@ function isHttpUrl(url) {
   return typeof url === "string" && (url.startsWith("http://") || url.startsWith("https://"));
 }
 
+function isMagnetUrl(url) {
+  return typeof url === "string" && url.trim().toLowerCase().startsWith("magnet:?");
+}
+
+function isDownloadableUrl(url) {
+  return isHttpUrl(url) || isMagnetUrl(url);
+}
+
 function isStreamManifestUrl(url) {
   if (!isHttpUrl(url)) return false;
   const lower = url.toLowerCase();
@@ -617,14 +625,16 @@ if (ext.contextMenus?.onClicked) {
   ext.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId !== CONTEXT_MENU_ID) return;
     const rawTarget = info.linkUrl || info.srcUrl || info.pageUrl || tab?.url;
-    const targetUrl = isHttpUrl(rawTarget) ? rawTarget : tab?.url;
-    if (!isHttpUrl(targetUrl)) return;
+    const targetUrl = isDownloadableUrl(rawTarget) ? rawTarget : tab?.url;
+    if (!isDownloadableUrl(targetUrl)) return;
 
+    const isTorrent = isMagnetUrl(targetUrl) || targetUrl.toLowerCase().split(/[?#]/)[0].endsWith(".torrent");
     const isMedia =
-      info.mediaType === "video" ||
-      info.mediaType === "audio" ||
-      (!info.linkUrl && !info.srcUrl) ||
-      isMediaUrl(targetUrl);
+      !isTorrent &&
+      (info.mediaType === "video" ||
+        info.mediaType === "audio" ||
+        (!info.linkUrl && !info.srcUrl) ||
+        isMediaUrl(targetUrl));
     await sendToBridge({
       url: targetUrl,
       referrer: info.pageUrl || tab?.url,
@@ -692,8 +702,8 @@ ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
       }
       case "SEND_TO_THAIDM": {
         const url = message.payload?.url || sender?.tab?.url;
-        if (!isHttpUrl(url)) {
-          return { ok: false, offline: false, message: "No valid http(s) URL found." };
+        if (!isDownloadableUrl(url)) {
+          return { ok: false, offline: false, message: "No valid http(s) or magnet URL found." };
         }
         return await sendToBridge({
           ...message.payload,

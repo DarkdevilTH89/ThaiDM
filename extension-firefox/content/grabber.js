@@ -872,6 +872,31 @@
     addEventListener("resize", schedulePosition, { passive: true });
     addEventListener("scroll", schedulePosition, { passive: true });
 
+    // Intercept clicks on magnet:? links and send them directly to ไทยDM when online
+    document.addEventListener(
+      "click",
+      (e) => {
+        const anchor = e.target?.closest?.('a[href^="magnet:"], a[href^="MAGNET:"]');
+        if (!anchor) return;
+        const magnetHref = anchor.getAttribute("href");
+        if (!magnetHref) return;
+        e.preventDefault();
+        e.stopPropagation();
+        send("SEND_URL", {
+          payload: {
+            url: magnetHref,
+            referrer: location.href,
+            is_media: false,
+          },
+        }).then((res) => {
+          if (res?.offline) {
+            location.href = magnetHref;
+          }
+        });
+      },
+      true
+    );
+
     let mutationTimer = null;
     const observer = new MutationObserver((mutations) => {
       for (const m of mutations) {

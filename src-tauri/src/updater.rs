@@ -117,7 +117,7 @@ struct GitHubAsset {
 }
 
 fn parse_semver(raw: &str) -> Option<(u64, u64, u64)> {
-    let cleaned = raw.trim().trim_start_matches(['v', 'V']);
+    let cleaned = raw.trim().trim_start_matches(['v', 'V', '.']);
     let core = cleaned.split(['-', '+']).next()?;
     let parts: Vec<&str> = core.split('.').collect();
     let major = parts.first()?.parse::<u64>().ok()?;
@@ -268,7 +268,7 @@ async fn run_update_flow(
         return Ok(up_to_date);
     }
 
-    let latest_clean = release.tag_name.trim().trim_start_matches(['v', 'V']).to_string();
+    let latest_clean = release.tag_name.trim().trim_start_matches(['v', 'V', '.']).to_string();
     if !is_newer_version(&latest_clean, &current_version) {
         let up_to_date = AppUpdateStatus {
             phase: UpdatePhase::UpToDate,

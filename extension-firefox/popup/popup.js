@@ -14,7 +14,7 @@
   const feedback = $("feedback");
   const permWarning = $("perm-warning");
 
-  $("version").textContent = "v0.12.01102770";
+  $("version").textContent = "v.0.12.01102770.01";
 
   function setFeedback(text, kind = "") {
     feedback.textContent = text;

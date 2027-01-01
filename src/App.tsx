@@ -110,8 +110,11 @@ export const App: React.FC = () => {
         setBridgeStatus(bStatus);
         setUpdateStatus(upStatus);
         if (pendingBridge && !pendingBridge.autoStarted) {
+          const isTor =
+            pendingBridge.url.toLowerCase().startsWith("magnet:?") ||
+            pendingBridge.url.toLowerCase().split(/[?#]/)[0].endsWith(".torrent");
           setAddModal({
-            mode: pendingBridge.isMedia ? "video" : "url",
+            mode: isTor ? "torrent" : pendingBridge.isMedia ? "video" : "url",
             initialUrl: pendingBridge.url,
             initialFileName: pendingBridge.filename || "",
             initialSourceLabel: "Browser Extension",
@@ -207,8 +210,11 @@ export const App: React.FC = () => {
             .catch(() => {});
           showToast(`Browser download started: ${ev.filename || ev.url}`);
         } else {
+          const isTor =
+            ev.url.toLowerCase().startsWith("magnet:?") ||
+            ev.url.toLowerCase().split(/[?#]/)[0].endsWith(".torrent");
           setAddModal({
-            mode: ev.isMedia ? "video" : "url",
+            mode: isTor ? "torrent" : ev.isMedia ? "video" : "url",
             initialUrl: ev.url,
             initialFileName: ev.filename || "",
             initialSourceLabel: "Browser Extension",

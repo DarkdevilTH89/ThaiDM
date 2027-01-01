@@ -299,15 +299,18 @@ async fn handle_add(
 ) -> (StatusCode, Json<AddResponse>) {
     let trimmed_url = payload.url.trim().to_string();
     let lower_url = trimmed_url.to_lowercase();
+    let is_local_torrent = lower_url.ends_with(".torrent") && std::path::Path::new(&trimmed_url).is_file();
     if !(lower_url.starts_with("http://")
         || lower_url.starts_with("https://")
-        || lower_url.starts_with("magnet:?"))
+        || lower_url.starts_with("magnet:?")
+        || is_local_torrent)
     {
         return (
             StatusCode::BAD_REQUEST,
             Json(AddResponse {
                 accepted: false,
-                message: "URL must start with http://, https://, or magnet:?".to_string(),
+                message: "URL must start with http://, https://, magnet:?, or be a .torrent file"
+                    .to_string(),
                 auto_started: false,
             }),
         );
